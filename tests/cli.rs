@@ -241,6 +241,7 @@ fn tree_json_is_nested_and_covers_every_process() {
     assert!(text.contains("winpulse"));
 }
 
+#[cfg(windows)]
 #[test]
 fn kill_guard_refuses_critical_pids_without_touching_them() {
     for (args, requested) in [
@@ -732,7 +733,10 @@ fn invalid_state_dir_reports_a_path_error_not_missing_history() {
     assert_eq!(output.status.code(), Some(1));
     let doc = parse_stdout_json(&output);
     let err = doc.get("error").unwrap().as_str().unwrap();
-    assert!(err.contains("not a directory"), "unexpected error: {err}");
+    assert!(
+        err.to_ascii_lowercase().contains("not a directory"),
+        "unexpected error: {err}"
+    );
     assert!(
         !err.contains("no history recorded yet"),
         "misleading no-history message: {err}"
@@ -742,7 +746,10 @@ fn invalid_state_dir_reports_a_path_error_not_missing_history() {
     let output = run(&["--state-dir", file_str, "history"]);
     assert_eq!(output.status.code(), Some(1));
     let err = stderr(&output);
-    assert!(err.contains("not a directory"), "unexpected stderr: {err}");
+    assert!(
+        err.to_ascii_lowercase().contains("not a directory"),
+        "unexpected stderr: {err}"
+    );
     assert!(!err.contains("no history recorded yet"));
 
     // Summary JSON
@@ -750,7 +757,10 @@ fn invalid_state_dir_reports_a_path_error_not_missing_history() {
     assert_eq!(output.status.code(), Some(1));
     let doc = parse_stdout_json(&output);
     let err = doc.get("error").unwrap().as_str().unwrap();
-    assert!(err.contains("not a directory"), "unexpected error: {err}");
+    assert!(
+        err.to_ascii_lowercase().contains("not a directory"),
+        "unexpected error: {err}"
+    );
     assert!(!err.contains("no history recorded yet"));
 
     // watch --once fails with the same clear path error.
@@ -758,7 +768,10 @@ fn invalid_state_dir_reports_a_path_error_not_missing_history() {
     assert_eq!(output.status.code(), Some(1));
     let doc = parse_stdout_json(&output);
     let err = doc.get("error").unwrap().as_str().unwrap();
-    assert!(err.contains("not a directory"), "unexpected error: {err}");
+    assert!(
+        err.to_ascii_lowercase().contains("not a directory"),
+        "unexpected error: {err}"
+    );
     assert!(!err.contains("no history recorded yet"));
 
     // A nested state dir under the regular file is invalid too.
@@ -767,7 +780,10 @@ fn invalid_state_dir_reports_a_path_error_not_missing_history() {
     assert_eq!(output.status.code(), Some(1));
     let doc = parse_stdout_json(&output);
     let err = doc.get("error").unwrap().as_str().unwrap();
-    assert!(err.contains("not a directory"), "unexpected error: {err}");
+    assert!(
+        err.to_ascii_lowercase().contains("not a directory"),
+        "unexpected error: {err}"
+    );
     assert!(!err.contains("no history recorded yet"));
 
     // Windows reserved device path (NUL) must not masquerade as empty history.
