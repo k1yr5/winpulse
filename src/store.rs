@@ -501,7 +501,14 @@ mod tests {
         fs::write(&file, "x").unwrap();
 
         let err = load_history(&history_path(&file)).unwrap_err();
-        assert_eq!(err.kind(), io::ErrorKind::InvalidInput);
+        assert!(
+            matches!(
+                err.kind(),
+                io::ErrorKind::InvalidInput | io::ErrorKind::NotADirectory
+            ),
+            "unexpected error kind {:?}: {err}",
+            err.kind()
+        );
         assert!(
             err.to_string().contains("not a directory"),
             "unexpected error: {err}"
