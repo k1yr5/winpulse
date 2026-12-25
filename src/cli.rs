@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
 use crate::format::parse_duration;
+use crate::history::MAX_HISTORY_CAPACITY;
 use crate::sort::SortKey;
 
 /// Windows Task Manager with a rewind buffer.
@@ -84,6 +85,24 @@ fn parse_since(input: &str) -> Result<String, String> {
     Ok(input.trim().to_string())
 }
 
+/// Parses `--keep`: a positive sample count no larger than
+/// [`MAX_HISTORY_CAPACITY`]. Rejecting huge values at parse time keeps a typo
+/// such as `--keep 1000000000` from ever reaching ring allocation.
+fn parse_keep(input: &str) -> Result<u32, String> {
+    let value: u32 = input.trim().parse().map_err(|_| {
+        format!("'{input}' is not a valid sample count (expected 1..={MAX_HISTORY_CAPACITY})")
+    })?;
+    if value == 0 {
+        return Err("--keep must be at least 1 sample".to_string());
+    }
+    if value as usize > MAX_HISTORY_CAPACITY {
+        return Err(format!(
+            "--keep must be at most {MAX_HISTORY_CAPACITY} samples"
+        ));
+    }
+    Ok(value)
+}
+
 #[derive(Debug, Clone, Args)]
 pub struct TuiArgs {
     /// Refresh interval in seconds
@@ -95,8 +114,8 @@ pub struct TuiArgs {
     /// Initial case-insensitive search filter
     #[arg(long, default_value = "", value_name = "SUBSTR")]
     pub filter: String,
-    /// Ring buffer capacity (number of samples kept in history.jsonl)
-    #[arg(long, default_value_t = 720, value_parser = clap::value_parser!(u32).range(1..), value_name = "N")]
+    /// Ring buffer capacity, 1..=10000 (number of samples kept in history.jsonl)
+    #[arg(long, default_value_t = 720, value_parser = parse_keep, value_name = "N")]
     pub keep: u32,
     /// Run without writing samples to history.jsonl
     #[arg(long)]
@@ -170,8 +189,8 @@ pub struct WatchArgs {
     /// Emit one JSON sample per tick (JSON Lines)
     #[arg(long)]
     pub json: bool,
-    /// Ring buffer capacity (samples kept in history.jsonl)
-    #[arg(long, default_value_t = 720, value_parser = clap::value_parser!(u32).range(1..), value_name = "N")]
+    /// Ring buffer capacity, 1..=10000 (samples kept in history.jsonl)
+    #[arg(long, default_value_t = 720, value_parser = parse_keep, value_name = "N")]
     pub keep: u32,
 }
 
@@ -214,8 +233,8 @@ pub struct TopArgs {
     /// Emit JSON instead of a table
     #[arg(long)]
     pub json: bool,
-    /// Ring buffer capacity used when recording the sample
-    #[arg(long, default_value_t = 720, value_parser = clap::value_parser!(u32).range(1..), value_name = "N")]
+    /// Ring buffer capacity, 1..=10000, used when recording the sample
+    #[arg(long, default_value_t = 720, value_parser = parse_keep, value_name = "N")]
     pub keep: u32,
     /// Do not record this snapshot into history.jsonl
     #[arg(long)]
@@ -359,6 +378,37 @@ mod tests {
         assert!(Cli::try_parse_from(["winpulse", "summary", "--since", "0s"]).is_err());
         assert!(Cli::try_parse_from(["winpulse", "history", "--last", "0"]).is_err());
         assert!(Cli::try_parse_from(["winpulse", "tui", "--keep", "0"]).is_err());
+    }
+
+    #[test]
+    fn keep_is_bounded_for_every_command_that_accepts_it() {
+        for command in ["tui", "watch", "top"] {
+            for bad in [
+                "0",
+                "-1",
+                "1.5",
+                "abc",
+                "10001",
+                "1000000000",
+                "4294967295",
+                "4294967296",
+            ] {
+                assert!(
+                    Cli::try_parse_from(["winpulse", command, "--keep", bad]).is_err(),
+                    "{command} --keep {bad} should be rejected"
+                );
+            }
+            let max = format!("{MAX_HISTORY_CAPACITY}");
+            let cli = Cli::try_parse_from(["winpulse", command, "--keep", max.as_str()])
+                .unwrap_or_else(|err| panic!("{command} --keep {max} should be accepted: {err}"));
+            let keep = match cli.command.unwrap() {
+                Command::Tui(args) => args.keep,
+                Command::Watch(args) => args.keep,
+                Command::Top(args) => args.keep,
+                other => panic!("unexpected command: {other:?}"),
+            };
+            assert_eq!(keep as usize, MAX_HISTORY_CAPACITY);
+        }
     }
 
     #[test]

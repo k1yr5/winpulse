@@ -8,8 +8,9 @@ use std::path::PathBuf;
 use std::process::{Command, Output};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use winpulse::history::{HistorySample, TrackedProcess};
 use winpulse::json::{parse_json, JsonValue};
-use winpulse::store::load_history;
+use winpulse::store::{load_history, serialize_history};
 
 const BIN: &str = env!("CARGO_BIN_EXE_winpulse");
 
@@ -558,4 +559,336 @@ fn rewind_pipeline_watch_once_history_summary_and_top() {
     assert_eq!(doc.get("recorded").unwrap().as_bool(), Some(false));
     assert!(doc.get("history_path").unwrap().is_null());
     assert_eq!(load_history(&history_file).unwrap().len(), 3);
+}
+
+#[test]
+fn keep_bounds_reject_huge_or_zero_values_without_allocating() {
+    let dir = TempDir::new("keep-bounds");
+    let state = dir.path();
+    let cases: Vec<Vec<&str>> = vec![
+        vec!["watch", "--once", "--json", "--keep", "1000000000"],
+        vec!["watch", "--once", "--json", "--keep", "4294967295"],
+        vec!["watch", "--once", "--json", "--keep", "10001"],
+        vec!["watch", "--once", "--json", "--keep", "0"],
+        vec!["watch", "--once", "--json", "--keep", "-5"],
+        vec!["watch", "--once", "--json", "--keep", "4294967296"],
+        vec!["top", "--json", "--keep", "1000000000"],
+        vec!["top", "--json", "--no-record", "--keep", "1000000000"],
+        vec!["tui", "--keep", "1000000000"],
+        vec!["tui", "--no-record", "--keep", "4294967295"],
+        vec!["top", "--keep", "0", "--json"],
+    ];
+    for extra in cases {
+        let mut args = vec!["--state-dir", state];
+        args.extend(extra.iter().copied());
+        let output = run(&args);
+        assert_eq!(
+            output.status.code(),
+            Some(2),
+            "args {args:?} should be rejected as a usage error, status={:?} stderr={}",
+            output.status,
+            stderr(&output)
+        );
+        assert!(
+            stdout(&output).is_empty(),
+            "usage errors must not write to stdout for {args:?}"
+        );
+        let err = stderr(&output);
+        // A bare negative value such as `--keep -5` is rejected by clap before
+        // the value parser runs, so it says "unexpected argument" instead.
+        assert!(
+            err.contains("--keep") || err.contains("unexpected argument"),
+            "stderr should explain the rejected value for {args:?}: {err}"
+        );
+        assert!(
+            !err.contains("memory allocation of"),
+            "unexpected allocator abort for {args:?}: {err}"
+        );
+    }
+    let history_file = PathBuf::from(state).join("history.jsonl");
+    assert!(
+        !history_file.exists(),
+        "rejected --keep values must not create history"
+    );
+
+    // The maximum accepted capacity is safe (lazy ring allocation) and works.
+    let output = run(&[
+        "top",
+        "--json",
+        "--no-record",
+        "--keep",
+        "10000",
+        "--state-dir",
+        state,
+    ]);
+    assert!(
+        output.status.success(),
+        "top --keep 10000 failed: {}",
+        stderr(&output)
+    );
+    let doc = parse_stdout_json(&output);
+    assert_eq!(doc.get("recorded").unwrap().as_bool(), Some(false));
+}
+
+#[test]
+fn utf8_bom_history_file_keeps_the_first_sample() {
+    let dir = TempDir::new("bom");
+    let me = std::process::id();
+    let samples = vec![
+        HistorySample {
+            timestamp: 1_800_000_001,
+            cpu_percent: 12.5,
+            mem_used_bytes: 1_000_000,
+            mem_total_bytes: 4_000_000,
+            process_count: 12,
+            tracked: vec![TrackedProcess {
+                pid: me,
+                name: "bom-first.exe".to_string(),
+                cpu_percent: 1.5,
+                memory_bytes: 2048,
+            }],
+        },
+        HistorySample {
+            timestamp: 1_800_000_002,
+            cpu_percent: 25.0,
+            mem_used_bytes: 2_000_000,
+            mem_total_bytes: 4_000_000,
+            process_count: 13,
+            tracked: vec![TrackedProcess {
+                pid: me,
+                name: "bom-second.exe".to_string(),
+                cpu_percent: 2.5,
+                memory_bytes: 4096,
+            }],
+        },
+    ];
+    let path = PathBuf::from(dir.path()).join("history.jsonl");
+    // Windows PowerShell 5.1's `Set-Content -Encoding utf8` prepends a BOM.
+    fs::write(&path, format!("\u{feff}{}", serialize_history(&samples))).unwrap();
+
+    let output = run(&[
+        "history",
+        "--json",
+        "--last",
+        "10",
+        "--state-dir",
+        dir.path(),
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let doc = parse_stdout_json(&output);
+    assert_eq!(doc.get("count").unwrap().as_u64(), Some(2));
+    let rows = array(&doc, "samples");
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0].get("ts").unwrap().as_u64(), Some(1_800_000_001));
+    assert_eq!(
+        rows[0].get("tracked").unwrap().as_array().unwrap()[0]
+            .get("name")
+            .unwrap()
+            .as_str(),
+        Some("bom-first.exe")
+    );
+    assert_eq!(
+        doc.get("from_ts").unwrap().as_u64(),
+        Some(1_800_000_001),
+        "first sample must not be dropped"
+    );
+
+    let me_string = me.to_string();
+    let output = run(&[
+        "history",
+        &me_string,
+        "--json",
+        "--last",
+        "10",
+        "--state-dir",
+        dir.path(),
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let doc = parse_stdout_json(&output);
+    assert_eq!(doc.get("count").unwrap().as_u64(), Some(2));
+    assert_eq!(
+        array(&doc, "samples")[0].get("name").unwrap().as_str(),
+        Some("bom-first.exe")
+    );
+
+    let output = run(&["history", "--last", "10", "--state-dir", dir.path()]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let text = stdout(&output);
+    assert!(
+        text.contains("winpulse rewind · system · 2 samples"),
+        "unexpected history text: {text}"
+    );
+}
+
+#[test]
+fn invalid_state_dir_reports_a_path_error_not_missing_history() {
+    let dir = TempDir::new("state-error");
+    let file = dir.0.join("afile.txt");
+    fs::write(&file, "x").unwrap();
+    let file_str = file.to_str().unwrap();
+
+    // JSON history
+    let output = run(&["--state-dir", file_str, "history", "--json"]);
+    assert_eq!(output.status.code(), Some(1));
+    let doc = parse_stdout_json(&output);
+    let err = doc.get("error").unwrap().as_str().unwrap();
+    assert!(err.contains("not a directory"), "unexpected error: {err}");
+    assert!(
+        !err.contains("no history recorded yet"),
+        "misleading no-history message: {err}"
+    );
+
+    // Text history
+    let output = run(&["--state-dir", file_str, "history"]);
+    assert_eq!(output.status.code(), Some(1));
+    let err = stderr(&output);
+    assert!(err.contains("not a directory"), "unexpected stderr: {err}");
+    assert!(!err.contains("no history recorded yet"));
+
+    // Summary JSON
+    let output = run(&["--state-dir", file_str, "summary", "--json"]);
+    assert_eq!(output.status.code(), Some(1));
+    let doc = parse_stdout_json(&output);
+    let err = doc.get("error").unwrap().as_str().unwrap();
+    assert!(err.contains("not a directory"), "unexpected error: {err}");
+    assert!(!err.contains("no history recorded yet"));
+
+    // watch --once fails with the same clear path error.
+    let output = run(&["--state-dir", file_str, "watch", "--once", "--json"]);
+    assert_eq!(output.status.code(), Some(1));
+    let doc = parse_stdout_json(&output);
+    let err = doc.get("error").unwrap().as_str().unwrap();
+    assert!(err.contains("not a directory"), "unexpected error: {err}");
+    assert!(!err.contains("no history recorded yet"));
+
+    // A nested state dir under the regular file is invalid too.
+    let nested = file.join("nested");
+    let output = run(&["--state-dir", nested.to_str().unwrap(), "history", "--json"]);
+    assert_eq!(output.status.code(), Some(1));
+    let doc = parse_stdout_json(&output);
+    let err = doc.get("error").unwrap().as_str().unwrap();
+    assert!(err.contains("not a directory"), "unexpected error: {err}");
+    assert!(!err.contains("no history recorded yet"));
+
+    // Windows reserved device path (NUL) must not masquerade as empty history.
+    #[cfg(windows)]
+    {
+        let output = run(&["--state-dir", "NUL", "history", "--json"]);
+        assert_eq!(output.status.code(), Some(1));
+        let doc = parse_stdout_json(&output);
+        let err = doc.get("error").unwrap().as_str().unwrap();
+        assert!(
+            !err.contains("no history recorded yet"),
+            "NUL misreported as empty: {err}"
+        );
+        assert!(
+            err.contains("reserved device name") || err.contains("not a directory"),
+            "unexpected NUL error: {err}"
+        );
+        let output = run(&["--state-dir", "NUL", "history"]);
+        assert_eq!(output.status.code(), Some(1));
+        assert!(!stderr(&output).contains("no history recorded yet"));
+    }
+
+    // A genuinely fresh nested state dir still gets the helpful no-history hint.
+    let fresh = dir.0.join("fresh").join("state");
+    let output = run(&["--state-dir", fresh.to_str().unwrap(), "history", "--json"]);
+    assert_eq!(output.status.code(), Some(1));
+    let doc = parse_stdout_json(&output);
+    assert!(doc
+        .get("error")
+        .unwrap()
+        .as_str()
+        .unwrap()
+        .contains("no history recorded yet"));
+    assert!(
+        !fresh.exists(),
+        "history read must not create the state dir"
+    );
+}
+
+#[test]
+fn filter_control_characters_are_never_echoed_raw_in_text_output() {
+    let esc = char::from(27);
+    let ansi = format!("{esc}[31mPWNED{esc}[0m");
+    let escaped_ansi = r"\u{1b}[31mPWNED\u{1b}[0m";
+    let dir = TempDir::new("filter-controls");
+
+    // list (text): ESC is visible as an escape, never raw.
+    let output = run(&["list", "--limit", "0", "--filter", ansi.as_str()]);
+    assert!(output.status.success());
+    let text = stdout(&output);
+    assert!(
+        !text.contains(esc),
+        "raw ESC leaked in list output: {text:?}"
+    );
+    assert!(
+        text.contains(escaped_ansi),
+        "escaped filter missing from list output: {text}"
+    );
+    assert!(!text.chars().any(|c| c.is_control() && c != '\n'));
+
+    // list (JSON): valid JSON, raw filter preserved (JSON escapes it).
+    let output = run(&["list", "--json", "--limit", "0", "--filter", ansi.as_str()]);
+    assert!(output.status.success());
+    let doc = parse_stdout_json(&output);
+    assert_eq!(doc.get("filter").unwrap().as_str(), Some(ansi.as_str()));
+
+    // Newline, CR, and another ESC sequence must not forge lines in list.
+    let multiline = format!("aa\nbb\rc{esc}[2J");
+    let output = run(&["list", "--limit", "0", "--filter", multiline.as_str()]);
+    assert!(output.status.success());
+    let text = stdout(&output);
+    assert!(!text.contains(esc), "raw ESC leaked with newline filter");
+    assert!(
+        !text.contains("aa\nbb"),
+        "raw LF from filter leaked: {text:?}"
+    );
+    assert!(
+        !text.contains("bb\rc"),
+        "raw CR from filter leaked: {text:?}"
+    );
+    assert!(
+        text.contains(r"aa\nbb\rc\u{1b}[2J"),
+        "escaped multiline filter missing: {text}"
+    );
+
+    // tree (text)
+    let output = run(&["tree", "--filter", ansi.as_str()]);
+    assert!(output.status.success());
+    let text = stdout(&output);
+    assert!(!text.contains(esc), "raw ESC leaked in tree output");
+    assert!(text.contains(escaped_ansi));
+
+    // top (text, no recording)
+    let output = run(&[
+        "top",
+        "--no-record",
+        "--filter",
+        ansi.as_str(),
+        "--state-dir",
+        dir.path(),
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let text = stdout(&output);
+    assert!(!text.contains(esc), "raw ESC leaked in top output");
+    assert!(text.contains(escaped_ansi));
+
+    // watch --once (text)
+    let output = run(&[
+        "watch",
+        "--once",
+        "--filter",
+        ansi.as_str(),
+        "--state-dir",
+        dir.path(),
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let text = stdout(&output);
+    assert!(!text.contains(esc), "raw ESC leaked in watch output");
+    assert!(text.contains(escaped_ansi));
+    assert!(
+        !text.chars().any(|c| c.is_control() && c != '\n'),
+        "unexpected raw control character in watch text output"
+    );
 }

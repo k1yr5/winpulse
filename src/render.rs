@@ -4,7 +4,7 @@ use std::path::Path;
 
 use crate::format::{
     format_age, format_bytes, format_clock_utc, format_datetime_utc, format_duration,
-    format_percent, plural_count, truncate_chars,
+    format_percent, plural_count, sanitize_terminal, truncate_chars,
 };
 use crate::history::{process_stats, HistorySample, ProcessSample};
 use crate::model::{ProcessInfo, SystemMetrics};
@@ -35,6 +35,9 @@ fn fmt_pct_f64(value: f64) -> String {
 ///   truncated with `…` to that many characters.
 /// * Column widths are the max of the header and all rendered cells.
 /// * Trailing whitespace is removed from every line.
+/// * Every cell passes through [`sanitize_terminal`], so process names,
+///   user names, or history data containing ESC/newline/control characters can
+///   never inject terminal sequences or forge extra lines.
 pub fn format_table(
     headers: &[&str],
     rows: &[Vec<String>],
@@ -49,12 +52,12 @@ pub fn format_table(
     for row in rows {
         let mut rendered = Vec::with_capacity(cols);
         for col in 0..cols {
-            let raw = row.get(col).map(String::as_str).unwrap_or("");
+            let raw = sanitize_terminal(row.get(col).map(String::as_str).unwrap_or(""));
             let limit = max_widths.get(col).copied().unwrap_or(0);
             rendered.push(if limit > 0 {
-                truncate_chars(raw, limit)
+                truncate_chars(&raw, limit)
             } else {
-                raw.to_string()
+                raw
             });
         }
         cells.push(rendered);
@@ -192,6 +195,11 @@ pub fn system_sparklines(samples: &[HistorySample]) -> (String, String) {
     )
 }
 
+/// Path string that is safe to embed in human-readable terminal output.
+fn display_path(path: &Path) -> String {
+    sanitize_terminal(&path.display().to_string())
+}
+
 fn range_label(from: Option<u64>, to: Option<u64>) -> String {
     match (from, to) {
         (Some(a), Some(b)) if a == b => format_datetime_utc(a),
@@ -214,7 +222,7 @@ pub fn history_system(samples: &[HistorySample], path: &Path) -> String {
         plural_count(samples.len(), "sample"),
         range_label(first, last)
     ));
-    out.push_str(&format!("history: {}\n", path.display()));
+    out.push_str(&format!("history: {}\n", display_path(path)));
     out.push_str(&format!(
         "CPU  {:>5}  {}\n",
         format_percent(last_cpu),
@@ -249,10 +257,12 @@ pub fn history_system(samples: &[HistorySample], path: &Path) -> String {
 pub fn history_process(pid: u32, points: &[ProcessSample], path: &Path) -> String {
     let first = points.first().map(|p| p.timestamp);
     let last = points.last().map(|p| p.timestamp);
-    let name = points
-        .last()
-        .map(|p| p.name.as_str())
-        .unwrap_or("(unknown)");
+    let name = sanitize_terminal(
+        points
+            .last()
+            .map(|p| p.name.as_str())
+            .unwrap_or("(unknown)"),
+    );
     let cpu_values: Vec<f64> = points
         .iter()
         .map(|p| clean_cpu_f64(p.cpu_percent))
@@ -270,7 +280,7 @@ pub fn history_process(pid: u32, points: &[ProcessSample], path: &Path) -> Strin
         plural_count(points.len(), "sample"),
         range_label(first, last)
     ));
-    out.push_str(&format!("history: {}\n", path.display()));
+    out.push_str(&format!("history: {}\n", display_path(path)));
     if let Some(stats) = stats {
         out.push_str(&format!(
             "CPU  avg {}  peak {}  last {}  {}\n",
@@ -315,7 +325,7 @@ pub fn summary(summary: &Summary, path: Option<&Path>) -> String {
         range_label(Some(summary.from_ts), Some(summary.to_ts))
     ));
     if let Some(path) = path {
-        out.push_str(&format!("history: {}\n", path.display()));
+        out.push_str(&format!("history: {}\n", display_path(path)));
     }
     out.push('\n');
     out.push_str(&format!(
@@ -492,5 +502,36 @@ mod tests {
         assert!(text.contains("TOP TRACKED PROCESSES BY AVG CPU"));
         assert!(text.contains("worker.exe"));
         assert!(text.contains("5.0%"));
+    }
+
+    #[test]
+    fn control_characters_in_names_are_escaped_in_text_output() {
+        let esc = char::from(27);
+        let proc_info = ProcessInfo::new(9, None, format!("ev{esc}[31m\nil.exe"))
+            .with_user("bad\nuser")
+            .with_cpu(1.0)
+            .with_memory(1024);
+        let table = process_table(&[&proc_info], 1_700_000_000);
+        assert!(!table.contains(esc), "raw ESC leaked into table: {table:?}");
+        assert!(
+            !table.contains("bad\nuser"),
+            "raw newline from user leaked: {table:?}"
+        );
+        assert!(table.contains(r"bad\nuser"));
+        assert!(table.contains(r"ev\u{1b}[31m\nil.exe"));
+
+        let evil_name = format!("evil{esc}[2J\nname");
+        let points = vec![ProcessSample {
+            timestamp: 1_700_000_000,
+            name: evil_name,
+            cpu_percent: 1.0,
+            memory_bytes: 2048,
+        }];
+        let text = history_process(7, &points, Path::new("history.jsonl"));
+        assert!(!text.contains(esc), "raw ESC leaked into history header");
+        assert!(
+            !text.contains("evil\u{1b}") && text.contains(r"evil\u{1b}[2J\nname"),
+            "history header did not escape the stored name: {text:?}"
+        );
     }
 }

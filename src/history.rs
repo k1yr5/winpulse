@@ -8,6 +8,12 @@ use crate::sort::{compare_processes, SortKey};
 /// (12 minutes at the default 1 second interval).
 pub const DEFAULT_HISTORY_CAPACITY: usize = 720;
 
+/// Hard upper bound for a history ring capacity. The CLI rejects `--keep`
+/// values outside `1..=MAX_HISTORY_CAPACITY`, and [`crate::store::HistoryStore::open`]
+/// enforces the same bound for library callers so a mistyped value can never
+/// request a multi-gigabyte allocation.
+pub const MAX_HISTORY_CAPACITY: usize = 10_000;
+
 /// How many processes the automatic tracking selection keeps by CPU.
 pub const AUTO_TRACK_CPU_TOP: usize = 10;
 

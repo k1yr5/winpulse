@@ -108,7 +108,7 @@ cargo build --release --locked
 Copy-Item .\target\release\winpulse.exe "$env:USERPROFILE\bin\winpulse.exe"
 ```
 
-Requirements: Rust 1.74+ to build; Windows 10/11 x64 to run (primary target: Windows 11). Measured size of the stripped release binary on this machine: **1,785,856 bytes (~1.7 MiB)**. No admin rights, service, installer, or network access.
+Requirements: Rust 1.74+ to build; Windows 10/11 x64 to run (primary target: Windows 11). Measured size of the stripped release binary on this machine: **1,804,288 bytes (~1.7 MiB)**. No admin rights, service, installer, or network access.
 
 **Package-manager hints (manifests are on the roadmap, not published yet):**
 
@@ -150,18 +150,18 @@ Which PIDs get tracked?
 
 | Command | What it does | Flags (defaults) | `--json` |
 | --- | --- | --- | --- |
-| `tui` | Interactive task manager with live sparklines, tree toggle, search, confirm-kill, and detail pane. Records the selected process each tick. | `--interval SECONDS` (1), `--sort cpu\|mem\|name\|pid` (cpu), `--filter SUBSTR`, `--keep N` (720), `--no-record` | — |
+| `tui` | Interactive task manager with live sparklines, tree toggle, search, confirm-kill, and detail pane. Records the selected process each tick. | `--interval SECONDS` (1), `--sort cpu\|mem\|name\|pid` (cpu), `--filter SUBSTR`, `--keep N` (720; 1–10,000), `--no-record` | - |
 | `list` | One sorted, filtered process table; never writes history. | `--sort cpu\|mem\|name\|pid` (cpu), `--limit N` (25; `0` = all), `--filter SUBSTR` | ✅ single document |
 | `tree` | Process forest with box-drawing prefixes. Filters keep matches and their ancestors, with prefixes recomputed for the pruned tree. | `--sort cpu\|mem\|name\|pid` (pid), `--filter SUBSTR` | ✅ nested roots + subtree totals |
 | `kill <pid>` | Terminate one process, or a whole subtree leaves-first. Guards run before anything is killed. | `--tree`, `--force`, `--json` | ✅ results / refusal object |
-| `watch` | Continuously record samples to `history.jsonl` and display the top table (or stream JSON). First sample warms up for 200 ms so CPU deltas are meaningful. | `--interval SECONDS` (1), `--once`, `--pid PID[,PID]` (repeatable), `--sort` (cpu), `--limit N` (20; 0 = all), `--filter SUBSTR`, `--keep N` (720), `--json` | ✅ JSON Lines; `--once` = one line |
+| `watch` | Continuously record samples to `history.jsonl` and display the top table (or stream JSON). First sample warms up for 200 ms so CPU deltas are meaningful. | `--interval SECONDS` (1), `--once`, `--pid PID[,PID]` (repeatable), `--sort` (cpu), `--limit N` (20; 0 = all), `--filter SUBSTR`, `--keep N` (720; 1–10,000), `--json` | ✅ JSON Lines; `--once` = one line |
 | `history [pid]` | Rewind buffer reader. Without PID: system sparklines + one row per sample. With PID: per-process sparklines, stats, and rows. | `--last N` (60), `--json` | ✅ system or process document |
 | `summary` | Aggregates history samples in `[now − since, now]`: CPU avg/min/peak/last, memory stats, process-count stats, top tracked processes by average CPU. | `--since DURATION` (`60s`; supports `s`, `m`, `h`, `d`), `--top N` (5), `--json` | ✅ summary document |
-| `top` | One-shot snapshot like `list`, plus records one auto-tracked rewind sample. Prints a warning to stderr if recording fails. | `--sort` (cpu), `--limit N` (20; 0 = all), `--filter SUBSTR`, `--keep N` (720), `--no-record`, `--json` | ✅ list shape + `recorded`/`history_path` |
+| `top` | One-shot snapshot like `list`, plus records one auto-tracked rewind sample. Prints a warning to stderr if recording fails. | `--sort` (cpu), `--limit N` (20; 0 = all), `--filter SUBSTR`, `--keep N` (720; 1–10,000), `--no-record`, `--json` | ✅ list shape + `recorded`/`history_path` |
 
 Examples: `winpulse list --sort mem --limit 0 --filter python --json`, `winpulse tree --sort cpu --filter chrome`, `winpulse watch --interval 0.5 --pid 18444 --pid 884`, `winpulse summary --since 1h --top 10 --json`.
 
-**Filtering** is a case-insensitive, Unicode-aware substring match over name, PID, user, status, executable path, and command line. The user-facing filter deliberately ignores winpulse's **own** command line: typing `winpulse list --filter chrome` puts `chrome` in winpulse's argv, so searching its argv would always match itself. Searching `winpulse` still finds the tool by name; other processes' command lines remain searchable.
+**Filtering** is a case-insensitive, Unicode-aware substring match over name, PID, user, status, executable path, and command line. The user-facing filter deliberately ignores winpulse's **own** command line: typing `winpulse list --filter chrome` puts `chrome` in winpulse's argv, so searching its argv would always match itself. Searching `winpulse` still finds the tool by name; other processes' command lines remain searchable. In human-readable output, control characters in filters, process names, and history data are escaped (ESC becomes `\u{1b}`, LF becomes `\n`), so they cannot inject terminal escape sequences or forge lines; `--json` output keeps the raw value JSON-escaped.
 
 ### TUI keys
 
@@ -184,7 +184,7 @@ While `watch` runs, the TUI is open, or `top` takes a snapshot, winpulse keeps a
 
 - **Default path:** `%LOCALAPPDATA%\winpulse\history.jsonl` (non-Windows fallbacks: `$XDG_STATE_HOME/winpulse`, `~/.local/state/winpulse`, else `<temp>/winpulse`).
 - **Override:** `--state-dir DIR` → `<DIR>\history.jsonl`.
-- **Capacity:** 720 samples by default (`--keep N`), i.e. about 12 minutes at the default 1 s interval. History depth is bounded; the oldest sample is evicted when the ring is full, and the rewritten file contains at most `N` lines.
+- **Capacity:** 720 samples by default (`--keep N`, allowed range 1–10,000), i.e. about 12 minutes at the default 1 s interval. History depth is bounded; the oldest sample is evicted when the ring is full, and the rewritten file contains at most `N` lines.
 - **Format:** JSON Lines, one compact object per sample:
 
 ```json
@@ -391,7 +391,7 @@ tests/cli.rs      binary-level integration tests (isolated --state-dir, never ki
 
 **Dependencies (4 direct):** [`sysinfo`](https://crates.io/crates/sysinfo) 0.30 (process/memory/CPU collection, default features off), [`ratatui`](https://crates.io/crates/ratatui) 0.29 (TUI, crossterm-only features), [`crossterm`](https://crates.io/crates/crossterm) 0.28 (terminal backend/events), [`clap`](https://crates.io/crates/clap) 4.5 with `derive` (CLI). No serde, tokio, chrono, or anyhow; JSON and date math are hand-rolled. No `unsafe` in winpulse code. Release profile: thin LTO, one codegen unit, stripped.
 
-**Tests:** `cargo test` covers tree building (orphans, cycles, duplicate PIDs, PID reuse, prefixes, pruned filters), sorting tiebreakers, filtering (including the self-cmdline rule), sparkline levels/tails, formatters and UTC dates, ring buffer eviction, history store persistence/corruption tolerance, subtree aggregation, summary aggregation, JSON parser/serializer/schema round-trips, critical-PID/self guards, TUI key handling and TestBackend snapshots, plus 5 binary-level integration tests. The live collector test checks the current process appears in a real snapshot; integration tests guard against killing anything real.
+**Tests:** `cargo test` covers tree building (orphans, cycles, duplicate PIDs, PID reuse, prefixes, pruned filters), sorting tiebreakers, filtering (including the self-cmdline rule), sparkline levels/tails, formatters and UTC dates, ring buffer eviction, history store persistence/corruption tolerance, subtree aggregation, summary aggregation, JSON parser/serializer/schema round-trips, critical-PID/self guards, TUI key handling and TestBackend snapshots, `--keep` bounds, control-character escaping, invalid state paths, BOM/invalid-UTF-8 history files, plus 9 binary-level integration tests. The live collector test checks the current process appears in a real snapshot; integration tests guard against killing anything real.
 
 **CI:** `.github/workflows/ci.yml` runs `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --all-targets`, and `cargo build --release --locked` on `windows-latest` and `ubuntu-latest`.
 
@@ -427,7 +427,7 @@ Snapshot: 2026-12-25. Task Manager and Argus cells summarize their public docs/b
 ## Roadmap
 
 **v0.1.0 — this release**
-TUI (sortable table, tree toggle, `/` search, confirm-kill, detail pane, 60-sample header sparklines, configurable interval); `list`, `tree`, `kill`, `watch`, `history`, `summary`, `top`; hand-rolled JSON everywhere; persisted atomic ring buffer; orphan/cycle-safe tree; subtree aggregation; critical-PID/name/self guards; 120 tests; Windows + Ubuntu CI.
+TUI (sortable table, tree toggle, `/` search, confirm-kill, detail pane, 60-sample header sparklines, configurable interval); `list`, `tree`, `kill`, `watch`, `history`, `summary`, `top`; hand-rolled JSON everywhere; persisted atomic ring buffer; orphan/cycle-safe tree; subtree aggregation; critical-PID/name/self guards; 136 tests; Windows + Ubuntu CI.
 
 **v0.2 — near term**
 - Config file + TUI themes and high-contrast preset (aligning with the previews in `extras/themes/`).

@@ -16,8 +16,8 @@ use ratatui::Frame;
 use crate::collector::{kill_many, Collector};
 use crate::filter::sorted_filtered_for_display;
 use crate::format::{
-    format_bytes, format_datetime_utc, format_duration, format_percent, tail_chars,
-    EARLIEST_PLAUSIBLE_START_TIME,
+    format_bytes, format_datetime_utc, format_duration, format_percent, sanitize_terminal,
+    tail_chars, EARLIEST_PLAUSIBLE_START_TIME,
 };
 use crate::history::{HistorySample, DEFAULT_HISTORY_CAPACITY, SPARKLINE_SAMPLES};
 use crate::model::{ProcessInfo, Snapshot};
@@ -533,7 +533,7 @@ fn draw_header(frame: &mut Frame, state: &TuiState, area: Rect) {
         fmt_interval(state.interval)
     );
     if !state.filter.trim().is_empty() {
-        info.push_str(&format!(" · /{}", state.filter.trim()));
+        info.push_str(&format!(" · /{}", sanitize_terminal(state.filter.trim())));
     }
     if state.no_record {
         info.push_str(" · recording off");
@@ -584,7 +584,10 @@ fn draw_table(frame: &mut Frame, state: &TuiState, area: Rect) {
         let message = if state.filter.trim().is_empty() {
             "No processes reported".to_string()
         } else {
-            format!("No processes match \"{}\"", state.filter.trim())
+            format!(
+                "No processes match \"{}\"",
+                sanitize_terminal(state.filter.trim())
+            )
         };
         let paragraph = Paragraph::new(vec![
             Line::from(""),
@@ -655,6 +658,7 @@ fn draw_table(frame: &mut Frame, state: &TuiState, area: Rect) {
                 Alignment::Right,
             ));
         }
+        let name = sanitize_terminal(&name);
         cells.push(Cell::from(Line::from(name)));
         cells.push(Cell::from(
             Line::from(Span::styled(format_percent(p.cpu_percent), cpu_style))
@@ -662,11 +666,11 @@ fn draw_table(frame: &mut Frame, state: &TuiState, area: Rect) {
         ));
         cells.push(cell_text(format_bytes(p.memory_bytes), Alignment::Right));
         cells.push(cell_text(
-            p.user.clone().unwrap_or_else(|| "-".to_string()),
+            sanitize_terminal(p.user.as_deref().unwrap_or("-")),
             Alignment::Left,
         ));
         if !compact {
-            cells.push(cell_text(p.status.clone(), Alignment::Left));
+            cells.push(cell_text(sanitize_terminal(&p.status), Alignment::Left));
         }
         table_rows.push(Row::new(cells));
     }
@@ -742,7 +746,7 @@ fn draw_detail(frame: &mut Frame, state: &TuiState, area: Rect) {
     };
     let mut lines: Vec<Line> = vec![
         Line::from(Span::styled(
-            truncate_for_pane(&p.name, inner_w),
+            truncate_for_pane(&sanitize_terminal(&p.name), inner_w),
             Style::default()
                 .fg(Color::Cyan)
                 .add_modifier(Modifier::BOLD),
@@ -757,8 +761,8 @@ fn draw_detail(frame: &mut Frame, state: &TuiState, area: Rect) {
                     .unwrap_or_else(|| "-".to_string())
             ),
         ),
-        kv("Status", p.status.clone()),
-        kv("User", p.user.clone().unwrap_or_else(|| "-".to_string())),
+        kv("Status", sanitize_terminal(&p.status)),
+        kv("User", sanitize_terminal(p.user.as_deref().unwrap_or("-"))),
         kv("CPU", format_percent(p.cpu_percent)),
         kv(
             "Memory",
@@ -823,11 +827,11 @@ fn draw_detail(frame: &mut Frame, state: &TuiState, area: Rect) {
             .fg(Color::DarkGray)
             .add_modifier(Modifier::BOLD),
     )));
-    lines.push(Line::from(
-        p.exe
+    lines.push(Line::from(sanitize_terminal(
+        &p.exe
             .clone()
             .unwrap_or_else(|| "(not available)".to_string()),
-    ));
+    )));
     lines.push(Line::from(""));
     lines.push(Line::from(Span::styled(
         "CMD",
@@ -835,11 +839,11 @@ fn draw_detail(frame: &mut Frame, state: &TuiState, area: Rect) {
             .fg(Color::DarkGray)
             .add_modifier(Modifier::BOLD),
     )));
-    lines.push(Line::from(if p.cmdline.is_empty() {
+    lines.push(Line::from(sanitize_terminal(&if p.cmdline.is_empty() {
         "(not available)".to_string()
     } else {
         p.cmdline_string()
-    }));
+    })));
 
     let paragraph = Paragraph::new(lines)
         .block(block)
@@ -868,7 +872,7 @@ fn draw_footer(frame: &mut Frame, state: &TuiState, area: Rect) {
                     .fg(Color::Yellow)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::raw(state.filter.clone()),
+            Span::raw(sanitize_terminal(&state.filter)),
             Span::styled(
                 "█",
                 Style::default()
@@ -892,7 +896,7 @@ fn draw_footer(frame: &mut Frame, state: &TuiState, area: Rect) {
                     Color::Green
                 };
                 Line::from(Span::styled(
-                    format!(" {}", status.text),
+                    format!(" {}", sanitize_terminal(&status.text)),
                     Style::default().fg(color).add_modifier(Modifier::BOLD),
                 ))
             } else {
@@ -922,7 +926,7 @@ fn draw_confirm(frame: &mut Frame, area: Rect, pid: u32, name: &str) {
 
     let lines = vec![
         Line::from(Span::styled(
-            format!(" {name}"),
+            format!(" {}", sanitize_terminal(name)),
             Style::default()
                 .fg(Color::Cyan)
                 .add_modifier(Modifier::BOLD),
@@ -1476,5 +1480,51 @@ mod tests {
         assert!(text.contains("[y]"));
         assert!(text.contains("[t]"));
         assert!(text.contains("notepad.exe"));
+    }
+
+    #[test]
+    fn control_characters_in_filter_are_escaped_in_tui() {
+        let esc = char::from(27);
+        let raw = format!("{esc}[31mPWNED{esc}[0m");
+        let escaped = r"\u{1b}[31mPWNED\u{1b}[0m";
+        let mut state = TuiState::new(
+            TuiConfig {
+                filter: raw,
+                no_record: true,
+                ..TuiConfig::default()
+            },
+            None,
+            None,
+        );
+        for step in 0..2 {
+            state.apply_snapshot(fixture_snapshot(step));
+        }
+        assert!(
+            state.rows.is_empty(),
+            "ESC filter should match no fixture process"
+        );
+
+        let backend = TestBackend::new(118, 38);
+        let mut terminal = Terminal::new(backend).unwrap();
+        terminal.draw(|frame| draw(frame, &state)).unwrap();
+        let text = buffer_text(&terminal);
+        assert!(
+            !text.contains(esc),
+            "raw ESC reached the TUI buffer:\n{text}"
+        );
+        assert!(
+            text.contains(escaped),
+            "escaped filter missing from TUI header/empty state:\n{text}"
+        );
+
+        // The search-mode footer echoes the active filter as well.
+        state.mode = Mode::Search;
+        terminal.draw(|frame| draw(frame, &state)).unwrap();
+        let text = buffer_text(&terminal);
+        assert!(
+            !text.contains(esc),
+            "raw ESC reached the TUI footer:\n{text}"
+        );
+        assert!(text.contains(escaped));
     }
 }

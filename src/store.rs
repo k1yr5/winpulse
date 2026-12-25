@@ -4,7 +4,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::history::{History, HistorySample};
+use crate::history::{History, HistorySample, MAX_HISTORY_CAPACITY};
 use crate::json::{parse_sample, sample_to_json};
 
 /// File name of the persisted ring buffer inside the state directory.
@@ -53,20 +53,133 @@ pub fn history_path(state_dir: &Path) -> PathBuf {
     state_dir.join(HISTORY_FILE_NAME)
 }
 
+/// True for Windows device names such as `NUL`, `CON`, `COM1` (also with an
+/// extension, e.g. `NUL.txt`). Used to reject state directories that name a
+/// device instead of a real directory.
+fn is_reserved_device_name(name: &str) -> bool {
+    let stem = name
+        .trim_end_matches([' ', '.'])
+        .split('.')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_uppercase();
+    matches!(
+        stem.as_str(),
+        "CON"
+            | "PRN"
+            | "AUX"
+            | "NUL"
+            | "COM1"
+            | "COM2"
+            | "COM3"
+            | "COM4"
+            | "COM5"
+            | "COM6"
+            | "COM7"
+            | "COM8"
+            | "COM9"
+            | "LPT1"
+            | "LPT2"
+            | "LPT3"
+            | "LPT4"
+            | "LPT5"
+            | "LPT6"
+            | "LPT7"
+            | "LPT8"
+            | "LPT9"
+    )
+}
+
+#[cfg(windows)]
+fn contains_windows_reserved_name(path: &Path) -> bool {
+    use std::path::Component;
+    path.components().any(|component| match component {
+        Component::Normal(name) => is_reserved_device_name(&name.to_string_lossy()),
+        _ => false,
+    })
+}
+
+#[cfg(not(windows))]
+fn contains_windows_reserved_name(_path: &Path) -> bool {
+    false
+}
+
+/// Called when `history.jsonl` itself is missing. Distinguishes a fresh state
+/// directory that simply has no history yet from an invalid state path whose
+/// parent component is a regular file, a device (e.g. `NUL` on Windows), or
+/// otherwise not a directory.
+fn verify_missing_history_parent(path: &Path) -> io::Result<()> {
+    let Some(parent) = path.parent() else {
+        return Ok(());
+    };
+    if parent.as_os_str().is_empty() {
+        return Ok(());
+    }
+
+    let mut current = parent;
+    loop {
+        if contains_windows_reserved_name(current) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!(
+                    "state directory '{}' is not a valid directory path (reserved device name)",
+                    current.display()
+                ),
+            ));
+        }
+        match fs::metadata(current) {
+            Ok(meta) => {
+                if meta.is_dir() {
+                    return Ok(());
+                }
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    format!("state directory '{}' is not a directory", current.display()),
+                ));
+            }
+            Err(err) if err.kind() == io::ErrorKind::NotFound => {
+                // Walk up to the nearest existing ancestor. If that ancestor is a
+                // directory (or we reach a relative root / the filesystem root),
+                // the state directory is simply fresh and may be created later.
+                match current.parent() {
+                    Some(up) if !up.as_os_str().is_empty() => current = up,
+                    Some(_) => return Ok(()),
+                    None => return Ok(()),
+                }
+            }
+            Err(err) => return Err(err),
+        }
+    }
+}
+
 /// Loads samples from a JSONL history file.
 ///
-/// A missing file is an empty history. Blank and malformed lines are skipped
-/// (for example a torn line left by a crash), so valid samples remain readable.
+/// A genuinely missing file is an empty history. A missing file under an
+/// invalid state path (for example `--state-dir` pointing at a regular file or
+/// a Windows device) is an error rather than a misleading "no history" result.
+///
+/// A leading UTF-8 BOM is stripped before parsing (Windows PowerShell 5.1's
+/// `Set-Content -Encoding utf8` writes one). Blank and malformed lines —
+/// including lines with invalid UTF-8 — are skipped, so valid samples remain
+/// readable after a torn write or stray garbage.
 pub fn load_history(path: &Path) -> io::Result<Vec<HistorySample>> {
-    match fs::read_to_string(path) {
-        Ok(content) => Ok(content
-            .lines()
-            .filter(|line| !line.trim().is_empty())
-            .filter_map(|line| parse_sample(line).ok())
-            .collect()),
-        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
-        Err(err) => Err(err),
-    }
+    let bytes = match fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(err) if err.kind() == io::ErrorKind::NotFound => {
+            verify_missing_history_parent(path)?;
+            return Ok(Vec::new());
+        }
+        Err(err) => return Err(err),
+    };
+
+    let text = String::from_utf8_lossy(&bytes);
+    let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
+    Ok(text
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .filter_map(|line| parse_sample(line).ok())
+        .collect())
 }
 
 /// Serializes samples as JSON Lines, one compact object per line.
@@ -123,7 +236,25 @@ pub struct HistoryStore {
 
 impl HistoryStore {
     /// Loads the newest `capacity` samples from `path` (creating nothing yet).
+    ///
+    /// `capacity` must be in `1..=MAX_HISTORY_CAPACITY`; zero or excessive
+    /// values fail with `InvalidInput` instead of risking a panic or a huge
+    /// allocation.
     pub fn open(path: impl Into<PathBuf>, capacity: usize) -> io::Result<Self> {
+        if capacity == 0 {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "history capacity must be at least 1 sample",
+            ));
+        }
+        if capacity > MAX_HISTORY_CAPACITY {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!(
+                    "history capacity {capacity} exceeds the maximum of {MAX_HISTORY_CAPACITY} samples"
+                ),
+            ));
+        }
         let path = path.into();
         let loaded = load_history(&path)?;
         let history = History::from_samples(capacity, loaded);
@@ -320,6 +451,143 @@ mod tests {
         assert_eq!(loaded.len(), 1);
         assert_eq!(loaded[0].tracked[0].name, tricky);
         assert_eq!(loaded[0].cpu_percent, 12.5);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn utf8_bom_does_not_drop_the_first_sample() {
+        let dir = temp_dir("bom");
+        let path = history_path(&dir);
+        let first = sample(101, 1.25, "first.exe");
+        let second = sample(102, 2.5, "second.exe");
+        let body = serialize_history(&[first.clone(), second.clone()]);
+        // Windows PowerShell 5.1 `Set-Content -Encoding utf8` writes this BOM.
+        fs::write(&path, format!("\u{feff}{body}")).unwrap();
+
+        let loaded = load_history(&path).unwrap();
+        assert_eq!(loaded, vec![first, second]);
+
+        let store = HistoryStore::open(&path, 10).unwrap();
+        assert_eq!(store.len(), 2);
+        assert_eq!(store.samples()[0].tracked[0].name, "first.exe");
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn invalid_utf8_garbage_line_is_skipped_with_valid_neighbours() {
+        let dir = temp_dir("invalid-utf8");
+        let path = history_path(&dir);
+        let good1 = sample_to_json(&sample(10, 5.5, "ok-one")).to_json();
+        let good2 = sample_to_json(&sample(11, 6.5, "ok-two")).to_json();
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(good1.as_bytes());
+        bytes.extend_from_slice(b"\n\xFF\xFE not utf8\n");
+        bytes.extend_from_slice(good2.as_bytes());
+        bytes.push(b'\n');
+        fs::write(&path, bytes).unwrap();
+
+        let loaded = load_history(&path).unwrap();
+        assert_eq!(loaded.len(), 2);
+        assert_eq!(loaded[0].timestamp, 10);
+        assert_eq!(loaded[1].tracked[0].name, "ok-two");
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn state_dir_that_is_a_file_is_an_error_not_empty_history() {
+        let dir = temp_dir("file-state");
+        let file = dir.join("afile.txt");
+        fs::write(&file, "x").unwrap();
+
+        let err = load_history(&history_path(&file)).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::InvalidInput);
+        assert!(
+            err.to_string().contains("not a directory"),
+            "unexpected error: {err}"
+        );
+
+        // A nested state dir below a regular file is equally invalid.
+        let nested = file.join("sub");
+        let err = load_history(&history_path(&nested)).unwrap_err();
+        assert!(
+            err.to_string().contains("not a directory"),
+            "unexpected error: {err}"
+        );
+
+        // Opening the store reports the same path error.
+        let err = HistoryStore::open_in(&file, 720).unwrap_err();
+        assert!(
+            err.to_string().contains("not a directory"),
+            "unexpected error: {err}"
+        );
+
+        // A genuinely fresh nested directory is still an empty history (watch
+        // will create it on the first write).
+        let fresh = dir.join("fresh").join("state");
+        assert!(load_history(&history_path(&fresh)).unwrap().is_empty());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn reserved_windows_device_names_are_detected() {
+        for name in [
+            "NUL", "nul", "NUL.txt", "con", "PRN", "aux", "COM1", "com9.log", "LPT1",
+        ] {
+            assert!(is_reserved_device_name(name), "{name} should be reserved");
+        }
+        for name in [
+            "console",
+            "null",
+            "nul_file",
+            "COM0",
+            "COM10",
+            "LPT10",
+            "auxiliary",
+            "normal-dir",
+            "",
+        ] {
+            assert!(!is_reserved_device_name(name), "{name} should be allowed");
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_nul_state_dir_is_a_clear_error() {
+        let err = load_history(&history_path(Path::new("NUL"))).unwrap_err();
+        let text = err.to_string();
+        assert!(
+            text.contains("reserved device name") || text.contains("not a directory"),
+            "unexpected error: {text}"
+        );
+        let err = HistoryStore::open_in(Path::new("NUL"), 720).unwrap_err();
+        let text = err.to_string();
+        assert!(
+            text.contains("reserved device name") || text.contains("not a directory"),
+            "unexpected error: {text}"
+        );
+    }
+
+    #[test]
+    fn store_open_rejects_zero_and_excessive_capacity_without_allocating() {
+        let dir = temp_dir("capacity-bounds");
+        let path = history_path(&dir);
+
+        let err = HistoryStore::open(&path, 0).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::InvalidInput);
+        assert!(err.to_string().contains("at least 1"));
+
+        let err = HistoryStore::open(&path, MAX_HISTORY_CAPACITY + 1).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::InvalidInput);
+        assert!(err.to_string().contains("maximum"));
+
+        // A billion samples would be tens of gigabytes if it were preallocated.
+        // It must return a clean error immediately.
+        let err = HistoryStore::open(&path, 1_000_000_000).unwrap_err();
+        assert!(err.to_string().contains("maximum"));
+
+        assert!(!path.exists(), "open must not create files");
+        assert!(HistoryStore::open(&path, MAX_HISTORY_CAPACITY).is_ok());
+        assert!(!path.exists());
         let _ = fs::remove_dir_all(dir);
     }
 }

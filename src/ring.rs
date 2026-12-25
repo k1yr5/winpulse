@@ -12,13 +12,16 @@ pub struct RingBuffer<T> {
 
 impl<T> RingBuffer<T> {
     /// Creates an empty ring buffer. Panics if `capacity` is zero.
+    ///
+    /// Allocation is lazy: `capacity` only bounds how many items are retained,
+    /// so even a huge capacity does not reserve memory up front.
     pub fn new(capacity: usize) -> Self {
         assert!(
             capacity > 0,
             "ring buffer capacity must be greater than zero"
         );
         Self {
-            buf: VecDeque::with_capacity(capacity),
+            buf: VecDeque::new(),
             capacity,
         }
     }
@@ -137,6 +140,18 @@ mod tests {
         let seen: Vec<i32> = ring.iter().copied().collect();
         assert_eq!(seen, vec![20, 30, 40]);
         assert_eq!(ring.iter().len(), 3);
+    }
+
+    #[test]
+    fn huge_capacity_is_lazy_and_never_preallocates() {
+        // A capacity of a billion samples would be tens of gigabytes if it were
+        // preallocated. The ring must stay tiny until items are actually pushed.
+        let mut ring: RingBuffer<u64> = RingBuffer::new(1_000_000_000);
+        assert_eq!(ring.capacity(), 1_000_000_000);
+        assert!(ring.is_empty());
+        assert_eq!(ring.push(7), None);
+        assert_eq!(ring.len(), 1);
+        assert_eq!(ring.last(), Some(&7));
     }
 
     #[test]

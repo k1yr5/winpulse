@@ -16,7 +16,7 @@ use crate::cli::{
 };
 use crate::collector::{kill_many, unix_now, Collector};
 use crate::filter::sorted_filtered_for_display;
-use crate::format::{format_datetime_utc, parse_duration, plural_count};
+use crate::format::{format_datetime_utc, parse_duration, plural_count, sanitize_terminal};
 use crate::history::{process_history, resolve_tracked_pids, HistorySample};
 use crate::json::{
     process_history_to_json, process_to_json, round2, sample_to_json, summary_to_json,
@@ -79,9 +79,14 @@ fn fail_message(json: bool, message: &str, extra: Vec<(&str, JsonValue)>) -> Exi
         entries.extend(extra);
         let _ = emit_doc(&JsonValue::object(entries).to_json());
     } else {
-        eprintln!("winpulse: {message}");
+        eprintln!("winpulse: {}", sanitize_terminal(message));
     }
     ExitCode::from(1)
+}
+
+/// Path string that is safe to embed in human-readable terminal output.
+fn display_path(path: &Path) -> String {
+    sanitize_terminal(&path.display().to_string())
 }
 
 fn default_tui_args() -> TuiArgs {
@@ -144,6 +149,7 @@ fn run_list(args: ListArgs) -> Result<ExitCode, String> {
         return Ok(ExitCode::SUCCESS);
     }
 
+    let safe_filter = sanitize_terminal(args.filter.trim());
     let mut header = format!(
         "winpulse · {} processes · sort {} {} · showing {} of {}",
         snapshot.processes.len(),
@@ -152,8 +158,8 @@ fn run_list(args: ListArgs) -> Result<ExitCode, String> {
         rows.len(),
         matched
     );
-    if !args.filter.trim().is_empty() {
-        header.push_str(&format!(" · filter \"{}\"", args.filter.trim()));
+    if !safe_filter.is_empty() {
+        header.push_str(&format!(" · filter \"{safe_filter}\""));
     }
     let mut out = String::new();
     out.push_str(&header);
@@ -161,10 +167,7 @@ fn run_list(args: ListArgs) -> Result<ExitCode, String> {
     out.push_str(&render::system_status_line(&snapshot.system, "", ""));
     out.push_str("\n\n");
     if rows.is_empty() {
-        out.push_str(&format!(
-            "No processes matched \"{}\".\n",
-            args.filter.trim()
-        ));
+        out.push_str(&format!("No processes matched \"{safe_filter}\".\n"));
     } else {
         out.push_str(&render::process_table(&rows, snapshot.timestamp));
         out.push('\n');
@@ -237,6 +240,7 @@ fn run_tree(args: TreeArgs) -> Result<ExitCode, String> {
         return Ok(ExitCode::SUCCESS);
     }
 
+    let safe_filter = sanitize_terminal(args.filter.trim());
     let mut header = format!(
         "winpulse tree · {} processes · showing {} · sort {} {}",
         snapshot.processes.len(),
@@ -244,17 +248,14 @@ fn run_tree(args: TreeArgs) -> Result<ExitCode, String> {
         sort.as_str(),
         sort.arrow()
     );
-    if !args.filter.trim().is_empty() {
-        header.push_str(&format!(" · filter \"{}\"", args.filter.trim()));
+    if !safe_filter.is_empty() {
+        header.push_str(&format!(" · filter \"{safe_filter}\""));
     }
     let mut out = String::new();
     out.push_str(&header);
     out.push_str("\n\n");
     if rows.is_empty() {
-        out.push_str(&format!(
-            "No processes matched \"{}\".\n",
-            args.filter.trim()
-        ));
+        out.push_str(&format!("No processes matched \"{safe_filter}\".\n"));
     } else {
         out.push_str(&render::tree_table(&tree, &rows));
         out.push('\n');
@@ -326,7 +327,7 @@ fn run_kill(args: KillArgs) -> Result<ExitCode, String> {
         match result {
             Ok(()) => {
                 ok_count += 1;
-                human_lines.push(format!("killed PID {pid} ({name})"));
+                human_lines.push(format!("killed PID {pid} ({})", sanitize_terminal(&name)));
                 results_json.push(JsonValue::object(vec![
                     ("pid", JsonValue::from(*pid)),
                     ("name", JsonValue::from(name)),
@@ -335,7 +336,11 @@ fn run_kill(args: KillArgs) -> Result<ExitCode, String> {
                 ]));
             }
             Err(err) => {
-                human_lines.push(format!("could not kill PID {pid} ({name}): {err}"));
+                human_lines.push(format!(
+                    "could not kill PID {pid} ({}): {}",
+                    sanitize_terminal(&name),
+                    sanitize_terminal(err)
+                ));
                 results_json.push(JsonValue::object(vec![
                     ("pid", JsonValue::from(*pid)),
                     ("name", JsonValue::from(name)),
@@ -405,7 +410,7 @@ fn run_top(args: TopArgs, state_dir: &Path) -> Result<ExitCode, String> {
         record_top_sample(&snapshot, state_dir, args.keep as usize)
     };
     if let Some(warning) = &warning {
-        eprintln!("winpulse: warning: {warning}");
+        eprintln!("winpulse: warning: {}", sanitize_terminal(warning));
     }
 
     if args.json {
@@ -435,6 +440,7 @@ fn run_top(args: TopArgs, state_dir: &Path) -> Result<ExitCode, String> {
         return Ok(ExitCode::SUCCESS);
     }
 
+    let safe_filter = sanitize_terminal(args.filter.trim());
     let mut header = format!(
         "winpulse top · {} processes · sort {} {} · showing {} of {}",
         snapshot.processes.len(),
@@ -443,8 +449,8 @@ fn run_top(args: TopArgs, state_dir: &Path) -> Result<ExitCode, String> {
         rows.len(),
         matched
     );
-    if !args.filter.trim().is_empty() {
-        header.push_str(&format!(" · filter \"{}\"", args.filter.trim()));
+    if !safe_filter.is_empty() {
+        header.push_str(&format!(" · filter \"{safe_filter}\""));
     }
     let mut out = String::new();
     out.push_str(&header);
@@ -452,17 +458,17 @@ fn run_top(args: TopArgs, state_dir: &Path) -> Result<ExitCode, String> {
     out.push_str(&render::system_status_line(&snapshot.system, "", ""));
     out.push_str("\n\n");
     if rows.is_empty() {
-        out.push_str(&format!(
-            "No processes matched \"{}\".\n",
-            args.filter.trim()
-        ));
+        out.push_str(&format!("No processes matched \"{safe_filter}\".\n"));
     } else {
         out.push_str(&render::process_table(&rows, snapshot.timestamp));
         out.push('\n');
     }
     out.push('\n');
     match (&recorded_path, &warning) {
-        (Some(path), _) => out.push_str(&format!("Recorded 1 rewind sample → {path}\n")),
+        (Some(path), _) => out.push_str(&format!(
+            "Recorded 1 rewind sample → {}\n",
+            sanitize_terminal(path)
+        )),
         (None, Some(_)) => out.push_str("History sample was not recorded (see warning above).\n"),
         (None, None) => out.push_str("Rewind sample not recorded (--no-record).\n"),
     }
@@ -487,6 +493,8 @@ fn run_watch(args: WatchArgs, state_dir: &Path) -> Result<ExitCode, String> {
 
     let interval = Duration::from_secs_f64(args.interval);
     let sort: SortKey = args.sort.into();
+    let safe_filter = sanitize_terminal(args.filter.trim());
+    let display_history_path = display_path(&path);
     let mut collector = Collector::new();
     let mut first_tick = true;
     let stdout_is_tty = io::stdout().is_terminal();
@@ -532,7 +540,7 @@ fn run_watch(args: WatchArgs, state_dir: &Path) -> Result<ExitCode, String> {
                 args.interval,
                 plural_count(store.len(), "sample"),
                 keep,
-                path.display()
+                display_history_path
             ));
             out.push_str(&render::system_status_line(
                 &snapshot.system,
@@ -541,10 +549,7 @@ fn run_watch(args: WatchArgs, state_dir: &Path) -> Result<ExitCode, String> {
             ));
             out.push_str("\n\n");
             if rows.is_empty() {
-                out.push_str(&format!(
-                    "No processes matched \"{}\".\n",
-                    args.filter.trim()
-                ));
+                out.push_str(&format!("No processes matched \"{safe_filter}\".\n"));
             } else {
                 let _ = matched;
                 out.push_str(&render::process_table(&rows, snapshot.timestamp));
@@ -555,7 +560,7 @@ fn run_watch(args: WatchArgs, state_dir: &Path) -> Result<ExitCode, String> {
                 out.push_str(&format!(
                     "Recorded 1 sample · ring holds {} · history: {}\n",
                     plural_count(store.len(), "sample"),
-                    path.display()
+                    display_history_path
                 ));
             } else {
                 out.push_str("Ctrl+C to stop\n");

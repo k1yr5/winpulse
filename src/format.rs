@@ -152,6 +152,52 @@ pub fn plural_count(n: usize, singular_noun: &str) -> String {
     }
 }
 
+/// True for characters that must never reach a terminal raw: C0 controls
+/// (including ESC, CR, LF and NUL), DEL, C1 controls (including the 8-bit CSI
+/// U+009B), Unicode line/paragraph separators, and bidi embedding/override
+/// controls.
+fn is_unsafe_terminal_char(ch: char) -> bool {
+    let code = ch as u32;
+    code < 0x20
+        || code == 0x7f
+        || (0x80..=0x9f).contains(&code)
+        || matches!(
+            code,
+            0x061c
+                | 0x200e
+                | 0x200f
+                | 0x2028
+                | 0x2029
+                | 0x202a..=0x202e
+                | 0x2066..=0x2069
+        )
+}
+
+/// Makes `text` safe to echo into a terminal.
+///
+/// Unsafe control characters are replaced by their visible Rust escape
+/// sequences (for example ESC becomes `\u{1b}`, LF becomes `\n`, NUL becomes
+/// `\u{0}`), so untrusted text cannot inject ANSI sequences, forge lines, or
+/// hide characters with bidi overrides. Printable text, including Unicode
+/// names and emoji, is returned unchanged. The result never contains a raw
+/// control character or NUL.
+pub fn sanitize_terminal(text: &str) -> String {
+    if !text.chars().any(is_unsafe_terminal_char) {
+        return text.to_string();
+    }
+    let mut out = String::with_capacity(text.len() + 8);
+    for ch in text.chars() {
+        if is_unsafe_terminal_char(ch) {
+            for escaped in ch.escape_default() {
+                out.push(escaped);
+            }
+        } else {
+            out.push(ch);
+        }
+    }
+    out
+}
+
 /// Truncates to at most `max_chars` characters, appending `…` when shortened.
 /// A `max_chars` of zero returns an empty string.
 pub fn truncate_chars(text: &str, max_chars: usize) -> String {
@@ -277,6 +323,46 @@ mod tests {
         assert_eq!(plural_count(0, "sample"), "0 samples");
         assert_eq!(plural_count(1, "sample"), "1 sample");
         assert_eq!(plural_count(2, "sample"), "2 samples");
+    }
+
+    #[test]
+    fn terminal_sanitizer_escapes_ansi_newlines_and_controls() {
+        let esc = char::from(27);
+        let raw = format!("{esc}[31mPWNED{esc}[0m");
+        let safe = sanitize_terminal(&raw);
+        assert_eq!(safe, r"\u{1b}[31mPWNED\u{1b}[0m");
+        assert!(!safe.chars().any(char::is_control));
+        assert!(!safe.contains(esc));
+
+        let multiline = format!("aa\nbb\rc\td{}e{}f", char::from(0), char::from(0x7f));
+        let safe = sanitize_terminal(&multiline);
+        assert_eq!(safe, r"aa\nbb\rc\td\u{0}e\u{7f}f");
+        assert!(!safe.chars().any(char::is_control));
+
+        // 8-bit CSI (U+009B) and bidi controls are escaped too.
+        let tricky = format!(
+            "x{}y{}z",
+            char::from_u32(0x9b).unwrap(),
+            char::from_u32(0x202e).unwrap()
+        );
+        let safe = sanitize_terminal(&tricky);
+        assert_eq!(safe, r"x\u{9b}y\u{202e}z");
+    }
+
+    #[test]
+    fn terminal_sanitizer_leaves_printable_unicode_alone() {
+        for text in [
+            "chrome.exe",
+            "café",
+            "应用",
+            "😀 emoji",
+            "Σίσυφος",
+            "RTL עברית",
+            "filter with spaces",
+            "",
+        ] {
+            assert_eq!(sanitize_terminal(text), text);
+        }
     }
 
     #[test]
