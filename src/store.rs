@@ -510,7 +510,9 @@ mod tests {
             err.kind()
         );
         assert!(
-            err.to_string().contains("not a directory"),
+            err.to_string()
+                .to_ascii_lowercase()
+                .contains("not a directory"),
             "unexpected error: {err}"
         );
 
@@ -518,14 +520,18 @@ mod tests {
         let nested = file.join("sub");
         let err = load_history(&history_path(&nested)).unwrap_err();
         assert!(
-            err.to_string().contains("not a directory"),
+            err.to_string()
+                .to_ascii_lowercase()
+                .contains("not a directory"),
             "unexpected error: {err}"
         );
 
         // Opening the store reports the same path error.
         let err = HistoryStore::open_in(&file, 720).unwrap_err();
         assert!(
-            err.to_string().contains("not a directory"),
+            err.to_string()
+                .to_ascii_lowercase()
+                .contains("not a directory"),
             "unexpected error: {err}"
         );
 
