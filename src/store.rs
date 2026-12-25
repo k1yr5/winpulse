@@ -56,6 +56,7 @@ pub fn history_path(state_dir: &Path) -> PathBuf {
 /// True for Windows device names such as `NUL`, `CON`, `COM1` (also with an
 /// extension, e.g. `NUL.txt`). Used to reject state directories that name a
 /// device instead of a real directory.
+#[cfg(any(windows, test))]
 fn is_reserved_device_name(name: &str) -> bool {
     let stem = name
         .trim_end_matches([' ', '.'])
