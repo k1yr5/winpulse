@@ -13,7 +13,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::filter::{matches_filter, matches_filter_for_display};
+use crate::filter::matches_filter_for_display_with_ignored;
 use crate::model::ProcessInfo;
 use crate::sort::{compare_processes, SortKey};
 
@@ -277,8 +277,11 @@ impl ProcessTree {
     }
 
     /// Display variant of [`flatten_filtered`](Self::flatten_filtered) that
-    /// ignores `own_pid`'s command line when matching (see
-    /// [`crate::filter::matches_filter_for_display`]).
+    /// ignores the command line of `own_pid` and its ancestor chain when
+    /// matching (see [`crate::filter::matches_filter_for_display_with_ignored`]).
+    /// Wrapper shells such as `cmd /c "winpulse tree --filter x"` therefore do
+    /// not match themselves, while their name, PID, user, status and executable
+    /// path remain searchable.
     pub fn flatten_filtered_for_display(
         &self,
         sort: SortKey,
@@ -286,6 +289,20 @@ impl ProcessTree {
         own_pid: u32,
     ) -> Vec<FlatNode> {
         self.flatten_filtered_inner(sort, needle, Some(own_pid))
+    }
+
+    /// `own_pid` plus every ancestor reachable through the tree's effective
+    /// parent links. Cycle-safe even if called on a hand-built structure.
+    fn self_and_ancestor_pids(&self, own_pid: u32) -> HashSet<u32> {
+        let mut ignored = HashSet::new();
+        let mut current = Some(own_pid);
+        while let Some(pid) = current {
+            if !ignored.insert(pid) {
+                break;
+            }
+            current = self.node(pid).and_then(|node| node.parent);
+        }
+        ignored
     }
 
     fn flatten_filtered_inner(
@@ -297,9 +314,13 @@ impl ProcessTree {
         if needle.trim().is_empty() {
             return self.flatten_sorted(sort);
         }
+        let ignored = match own_pid {
+            Some(own_pid) => self.self_and_ancestor_pids(own_pid),
+            None => HashSet::new(),
+        };
         let mut keep: HashSet<u32> = HashSet::new();
         for &root in &self.roots {
-            self.mark_keep(root, needle, own_pid, &mut keep);
+            self.mark_keep(root, needle, &ignored, &mut keep);
         }
         let mut out = Vec::new();
         for root in self.sorted_roots(sort) {
@@ -315,7 +336,7 @@ impl ProcessTree {
         &self,
         pid: u32,
         needle: &str,
-        own_pid: Option<u32>,
+        ignored_cmdline_pids: &HashSet<u32>,
         keep: &mut HashSet<u32>,
     ) -> bool {
         let Some(node) = self.node(pid) else {
@@ -323,16 +344,12 @@ impl ProcessTree {
         };
         let mut any_child = false;
         for &child in &node.children {
-            if self.mark_keep(child, needle, own_pid, keep) {
+            if self.mark_keep(child, needle, ignored_cmdline_pids, keep) {
                 any_child = true;
             }
         }
-        let self_matches = match own_pid {
-            Some(own_pid) if own_pid == node.process.pid => {
-                matches_filter_for_display(&node.process, needle, own_pid)
-            }
-            _ => matches_filter(&node.process, needle),
-        };
+        let self_matches =
+            matches_filter_for_display_with_ignored(&node.process, needle, ignored_cmdline_pids);
         let matched = self_matches || any_child;
         if matched {
             keep.insert(pid);
@@ -599,6 +616,52 @@ mod tests {
         // An empty needle is identical to flatten_sorted.
         let all = tree.flatten_filtered(SortKey::Pid, "  ");
         assert_eq!(pids(&all), pids(&tree.flatten_sorted(SortKey::Pid)));
+    }
+
+    #[test]
+    fn flatten_filtered_for_display_ignores_wrapper_ancestor_cmdlines() {
+        let procs = vec![
+            ProcessInfo::new(10, None, "opencode-pty.exe")
+                .with_cmdline(["opencode-pty.exe", "host"]),
+            ProcessInfo::new(20, Some(10), "powershell.exe").with_cmdline([
+                "powershell.exe",
+                "-Command",
+                "winpulse tree --filter explorer",
+            ]),
+            ProcessInfo::new(30, Some(20), "cmd.exe").with_cmdline([
+                "cmd.exe",
+                "/c",
+                "winpulse tree --filter explorer",
+            ]),
+            ProcessInfo::new(40, Some(30), "winpulse.exe").with_cmdline([
+                "winpulse.exe",
+                "tree",
+                "--filter",
+                "explorer",
+            ]),
+            ProcessInfo::new(50, None, "explorer.exe").with_cmdline(["explorer.exe"]),
+            ProcessInfo::new(60, Some(30), "helper.exe").with_cmdline([
+                "helper.exe",
+                "--target",
+                "explorer",
+            ]),
+        ];
+        let tree = ProcessTree::build(&procs);
+
+        // Wrapper ancestors (opencode-pty, powershell, cmd) and winpulse itself
+        // do not self-match; real explorer.exe and helper.exe (sibling of
+        // winpulse, so its argv stays searchable) do. Ancestors of matches are
+        // kept for hierarchy.
+        let rows = tree.flatten_filtered_for_display(SortKey::Pid, "explorer", 40);
+        assert_eq!(pids(&rows), vec![10, 20, 30, 60, 50]);
+
+        // A needle present only in the wrapper invocation matches nothing.
+        let rows = tree.flatten_filtered_for_display(SortKey::Pid, "no-such-needle-xyz", 40);
+        assert!(rows.is_empty());
+
+        // Ancestor processes remain searchable by image name.
+        let rows = tree.flatten_filtered_for_display(SortKey::Pid, "cmd.exe", 40);
+        assert_eq!(pids(&rows), vec![10, 20, 30]);
     }
 
     #[test]

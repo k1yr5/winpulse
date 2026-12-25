@@ -908,3 +908,247 @@ fn filter_control_characters_are_never_echoed_raw_in_text_output() {
         "unexpected raw control character in watch text output"
     );
 }
+
+#[cfg(windows)]
+#[test]
+fn display_filter_does_not_match_parent_cmd_shell_argv() {
+    let needle = "qa_t06_ancestor_needle_4f9c2a";
+
+    // The needle literal only exists in the invoking cmd.exe's command line.
+    let list_cmd = format!("{BIN} list --json --limit 0 --filter {needle}");
+    let output = Command::new("cmd")
+        .args(["/c", &list_cmd])
+        .output()
+        .expect("run cmd /c winpulse list");
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    let text = stdout(&output);
+    let doc = parse_json(text.trim()).expect("list json");
+    assert_eq!(
+        doc.get("matched").unwrap().as_u64(),
+        Some(0),
+        "cmd.exe matched its own argv: {text}"
+    );
+    assert!(array(&doc, "processes").is_empty());
+
+    let tree_cmd = format!("{BIN} tree --json --filter {needle}");
+    let output = Command::new("cmd")
+        .args(["/c", &tree_cmd])
+        .output()
+        .expect("run cmd /c winpulse tree");
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    let text = stdout(&output);
+    let doc = parse_json(text.trim()).expect("tree json");
+    assert_eq!(
+        doc.get("count").unwrap().as_u64(),
+        Some(0),
+        "wrapper shell ancestor matched tree filter: {text}"
+    );
+    assert!(array(&doc, "roots").is_empty());
+
+    // Text output through cmd /c must not list the wrapper shell either.
+    let state = TempDir::new("ancestor-filter");
+    let top_cmd = format!(
+        "{BIN} top --no-record --limit 0 --filter {needle} --state-dir {}",
+        state.path()
+    );
+    let output = Command::new("cmd")
+        .args(["/c", &top_cmd])
+        .output()
+        .expect("run cmd /c winpulse top");
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    let text = stdout(&output);
+    assert!(
+        !text.contains("cmd.exe"),
+        "wrapper shell leaked into top output: {text}"
+    );
+    assert!(text.contains("No processes matched"), "{text}");
+
+    // The tool remains searchable by its own image name, and no ancestor
+    // suppression hides it.
+    let output = run(&["list", "--json", "--limit", "0", "--filter", "winpulse"]);
+    assert!(output.status.success());
+    let doc = parse_stdout_json(&output);
+    assert!(
+        array(&doc, "processes").iter().any(|p| {
+            p.get("name")
+                .unwrap()
+                .as_str()
+                .unwrap()
+                .to_ascii_lowercase()
+                .contains("winpulse")
+        }),
+        "filtering for winpulse by name should still find the running tool"
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn cmdline_filter_matches_text_spanning_arguments_via_cli() {
+    struct ChildGuard(std::process::Child);
+    impl Drop for ChildGuard {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+
+    // A live child whose command line spans several arguments: "ping -n 15 127.0.0.1".
+    // The guard kills and reaps it even if an assertion below fails.
+    let _child = ChildGuard(
+        Command::new("cmd")
+            .args(["/c", "ping -n 15 127.0.0.1 > NUL"])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .expect("spawn ping sleeper"),
+    );
+    let output = run(&[
+        "list",
+        "--json",
+        "--limit",
+        "0",
+        "--filter",
+        "ping -n 15 127.0.0.1",
+    ]);
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    let doc = parse_stdout_json(&output);
+    let names: Vec<String> = array(&doc, "processes")
+        .iter()
+        .map(|p| p.get("name").unwrap().as_str().unwrap().to_string())
+        .collect();
+    assert!(
+        names.iter().any(|n| n.eq_ignore_ascii_case("cmd.exe")),
+        "needle spanning cmd.exe arguments should match; got {names:?}"
+    );
+}
+
+#[test]
+fn history_and_summary_agree_on_average_memory_bytes() {
+    let dir = TempDir::new("avg-memory");
+    let me = std::process::id();
+    let me_text = me.to_string();
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let sample = |ts: u64, memory_bytes: u64| HistorySample {
+        timestamp: ts,
+        cpu_percent: 1.0,
+        mem_used_bytes: 10,
+        mem_total_bytes: 100,
+        process_count: 1,
+        tracked: vec![TrackedProcess {
+            pid: me,
+            name: "worker.exe".to_string(),
+            cpu_percent: 1.0,
+            memory_bytes,
+        }],
+    };
+    let path = PathBuf::from(dir.path()).join("history.jsonl");
+    // Average of 100 and 101 is 100.5; both documents must use the same rule.
+    fs::write(
+        &path,
+        serialize_history(&[sample(now - 4, 100), sample(now - 3, 101)]),
+    )
+    .unwrap();
+
+    let output = run(&["history", &me_text, "--json", "--state-dir", dir.path()]);
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    let history_doc = parse_stdout_json(&output);
+    let hist_avg = history_doc
+        .get("avg_memory_bytes")
+        .unwrap()
+        .as_u64()
+        .unwrap();
+
+    let output = run(&[
+        "summary",
+        "--since",
+        "5m",
+        "--json",
+        "--state-dir",
+        dir.path(),
+    ]);
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    let summary_doc = parse_stdout_json(&output);
+    let sum_avg = array(&summary_doc, "processes")
+        .iter()
+        .find(|p| p.get("pid").unwrap().as_u64() == Some(me as u64))
+        .expect("tracked process in summary")
+        .get("avg_memory_bytes")
+        .unwrap()
+        .as_u64()
+        .unwrap();
+
+    assert_eq!(hist_avg, 100, "byte averages use floor division");
+    assert_eq!(sum_avg, hist_avg, "history and summary must agree");
+}
+
+#[test]
+fn history_and_summary_json_preserve_u64_above_i64_max() {
+    const BIG: u64 = 9_223_372_036_854_775_809;
+    let dir = TempDir::new("big-u64");
+    let me = std::process::id();
+    let me_text = me.to_string();
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let sample = HistorySample {
+        timestamp: now - 2,
+        cpu_percent: 1.0,
+        mem_used_bytes: 10,
+        mem_total_bytes: 100,
+        process_count: 1,
+        tracked: vec![TrackedProcess {
+            pid: me,
+            name: "big.exe".to_string(),
+            cpu_percent: 1.0,
+            memory_bytes: BIG,
+        }],
+    };
+    let path = PathBuf::from(dir.path()).join("history.jsonl");
+    fs::write(&path, serialize_history(&[sample])).unwrap();
+
+    let output = run(&["history", &me_text, "--json", "--state-dir", dir.path()]);
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    let text = stdout(&output);
+    for field in ["avg_memory_bytes", "peak_memory_bytes", "memory_bytes"] {
+        assert!(
+            text.contains(&format!("\"{field}\":{BIG}")),
+            "history JSON lost precision for {field}: {text}"
+        );
+    }
+    let doc = parse_stdout_json(&output);
+    assert_eq!(doc.get("avg_memory_bytes").unwrap().as_u64(), Some(BIG));
+    assert_eq!(doc.get("peak_memory_bytes").unwrap().as_u64(), Some(BIG));
+    assert_eq!(doc.get("peak_memory_bytes").unwrap().as_i64(), None);
+
+    let output = run(&[
+        "summary",
+        "--since",
+        "5m",
+        "--json",
+        "--state-dir",
+        dir.path(),
+    ]);
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    let text = stdout(&output);
+    for field in ["avg_memory_bytes", "peak_memory_bytes"] {
+        assert!(
+            text.contains(&format!("\"{field}\":{BIG}")),
+            "summary JSON lost precision for {field}: {text}"
+        );
+    }
+    let doc = parse_stdout_json(&output);
+    let process = array(&doc, "processes")
+        .iter()
+        .find(|p| p.get("pid").unwrap().as_u64() == Some(me as u64))
+        .expect("tracked process in summary");
+    assert_eq!(process.get("avg_memory_bytes").unwrap().as_u64(), Some(BIG));
+    assert_eq!(
+        process.get("peak_memory_bytes").unwrap().as_u64(),
+        Some(BIG)
+    );
+}

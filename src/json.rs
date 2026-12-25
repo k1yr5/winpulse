@@ -7,12 +7,38 @@ use crate::model::{ProcessInfo, SystemMetrics};
 use crate::sparkline::sparkline_scaled;
 use crate::summary::Summary;
 
+/// `2^63` as `f64` (exact). Floats at or above this cannot be represented as `i64`.
+const I64_UPPER_EXCLUSIVE_F64: f64 = 9_223_372_036_854_775_808.0;
+/// `2^64` as `f64` (exact). Floats at or above this cannot be represented as `u64`.
+const U64_UPPER_EXCLUSIVE_F64: f64 = 18_446_744_073_709_551_616.0;
+/// `2^53` as `f64` (exact). Beyond this magnitude not every integer fits in an `f64`.
+const EXACT_INTEGER_F64_LIMIT: f64 = 9_007_199_254_740_992.0;
+
+/// Returns `Some(f)` if `value` is exactly representable as an `f64`.
+///
+/// Integers above `i64::MAX` that survive the `u64 -> f64 -> u64` round trip
+/// keep the legacy `Float` representation; values that would lose precision
+/// use [`JsonValue::UInt`] so their digits are preserved exactly.
+fn exact_f64_for_u64(value: u64) -> Option<f64> {
+    let f = value as f64;
+    if f < U64_UPPER_EXCLUSIVE_F64 && f as u64 == value {
+        Some(f)
+    } else {
+        None
+    }
+}
+
 /// A JSON value. Objects keep insertion order by storing key/value pairs.
+///
+/// `Int` holds signed 64-bit integers, `UInt` holds unsigned 64-bit integers
+/// that do not fit in `i64` and cannot be represented exactly as `f64`, and
+/// `Float` holds finite floating-point numbers.
 #[derive(Debug, Clone, PartialEq)]
 pub enum JsonValue {
     Null,
     Bool(bool),
     Int(i64),
+    UInt(u64),
     Float(f64),
     String(String),
     Array(Vec<JsonValue>),
@@ -54,20 +80,37 @@ impl JsonValue {
         }
     }
 
+    /// Returns the value as an `i64` when it is integral and within `i64` range.
+    ///
+    /// Out-of-range floats (for example `2^63` or `1e30`) return `None`; they
+    /// are never saturated to `i64::MAX`.
     pub fn as_i64(&self) -> Option<i64> {
         match self {
             JsonValue::Int(i) => Some(*i),
-            JsonValue::Float(f) if f.is_finite() && f.fract() == 0.0 => Some(*f as i64),
+            JsonValue::UInt(u) => i64::try_from(*u).ok(),
+            JsonValue::Float(f)
+                if f.is_finite()
+                    && f.fract() == 0.0
+                    && *f >= i64::MIN as f64
+                    && *f < I64_UPPER_EXCLUSIVE_F64 =>
+            {
+                Some(*f as i64)
+            }
             _ => None,
         }
     }
 
-    /// Non-negative integer accessor. Floats are accepted only when integral.
+    /// Non-negative integer accessor. Floats are accepted only when integral
+    /// and strictly below `2^64` (so the cast can never saturate).
     pub fn as_u64(&self) -> Option<u64> {
         match self {
             JsonValue::Int(i) if *i >= 0 => Some(*i as u64),
+            JsonValue::UInt(u) => Some(*u),
             JsonValue::Float(f)
-                if f.is_finite() && *f >= 0.0 && f.fract() == 0.0 && *f <= u64::MAX as f64 =>
+                if f.is_finite()
+                    && *f >= 0.0
+                    && f.fract() == 0.0
+                    && *f < U64_UPPER_EXCLUSIVE_F64 =>
             {
                 Some(*f as u64)
             }
@@ -82,6 +125,7 @@ impl JsonValue {
     pub fn as_f64(&self) -> Option<f64> {
         match self {
             JsonValue::Int(i) => Some(*i as f64),
+            JsonValue::UInt(u) => Some(*u as f64),
             JsonValue::Float(f) if f.is_finite() => Some(*f),
             _ => None,
         }
@@ -138,11 +182,19 @@ impl From<u32> for JsonValue {
 }
 
 impl From<u64> for JsonValue {
+    /// Converts a `u64` without losing precision.
+    ///
+    /// Values up to `i64::MAX` become `Int`. Larger values that are exactly
+    /// representable as `f64` become `Float` (serialized with exact integer
+    /// digits); all other values become `UInt`, whose digits are always emitted
+    /// verbatim. Every `u64` therefore serializes as its exact decimal digits.
     fn from(v: u64) -> Self {
         if v <= i64::MAX as u64 {
             JsonValue::Int(v as i64)
+        } else if let Some(f) = exact_f64_for_u64(v) {
+            JsonValue::Float(f)
         } else {
-            JsonValue::Float(v as f64)
+            JsonValue::UInt(v)
         }
     }
 }
@@ -224,14 +276,27 @@ fn write_json(value: &JsonValue, out: &mut String) {
             use std::fmt::Write;
             let _ = write!(out, "{i}");
         }
+        JsonValue::UInt(u) => {
+            use std::fmt::Write;
+            let _ = write!(out, "{u}");
+        }
         JsonValue::Float(f) => {
-            if f.is_finite() {
+            if !f.is_finite() {
+                out.push_str("null");
+            } else if f.fract() == 0.0
+                && *f >= EXACT_INTEGER_F64_LIMIT
+                && *f < U64_UPPER_EXCLUSIVE_F64
+            {
+                use std::fmt::Write;
+                // Large non-negative integral floats are emitted as their exact
+                // integer value. Rust's shortest-roundtrip Display can print
+                // 2^63 as "9223372036854776000", which is a different integer.
+                let _ = write!(out, "{}", *f as u64);
+            } else {
                 use std::fmt::Write;
                 // Rust's Display for f64 emits the shortest round-tripping decimal,
                 // which is always valid JSON (no NaN/inf here).
                 let _ = write!(out, "{f}");
-            } else {
-                out.push_str("null");
             }
         }
         JsonValue::String(s) => write_escaped_string(s, out),
@@ -582,6 +647,16 @@ impl<'a> Parser<'a> {
         if !is_float {
             if let Ok(i) = raw.parse::<i64>() {
                 return Ok(JsonValue::Int(i));
+            }
+            if !raw.starts_with('-') {
+                if let Ok(u) = raw.parse::<u64>() {
+                    // Keep legacy Float for values exactly representable as f64;
+                    // values that would lose precision become exact UInts.
+                    return Ok(match exact_f64_for_u64(u) {
+                        Some(f) => JsonValue::Float(f),
+                        None => JsonValue::UInt(u),
+                    });
+                }
             }
         }
         let f: f64 = raw
@@ -1118,6 +1193,92 @@ mod tests {
         assert_eq!(parse_json("[[],{}]").unwrap().to_json(), "[[],{}]");
         let huge = parse_json("9223372036854775808").unwrap();
         assert_eq!(huge, JsonValue::Float(9223372036854775808.0));
+    }
+
+    #[test]
+    fn u64_above_i64_max_serializes_exactly_and_roundtrips() {
+        for v in [
+            9_223_372_036_854_775_809u64,
+            u64::MAX,
+            9_223_372_036_854_775_808u64,
+            18_000_000_000_000_000_000u64,
+        ] {
+            let j = JsonValue::from(v);
+            let text = j.to_json();
+            assert_eq!(text, v.to_string(), "exact digits for {v}");
+            let back = parse_json(&text).unwrap();
+            assert_eq!(back.as_u64(), Some(v), "parse back for {v}: {back:?}");
+            assert_eq!(back.to_json(), v.to_string());
+            assert_eq!(back, j, "roundtrip equality for {v}");
+        }
+
+        // A crafted history sample above i64::MAX keeps every digit.
+        let line = r#"{"ts":1,"cpu_percent":1,"mem_used_bytes":10,"mem_total_bytes":100,"process_count":1,"tracked":[{"pid":7,"name":"big.exe","cpu_percent":1,"memory_bytes":9223372036854775809}]}"#;
+        let sample = parse_sample(line).unwrap();
+        assert_eq!(sample.tracked[0].memory_bytes, 9_223_372_036_854_775_809);
+        let out = sample_to_json(&sample).to_json();
+        assert!(
+            out.contains(r#""memory_bytes":9223372036854775809"#),
+            "{out}"
+        );
+        assert_eq!(parse_sample(&out).unwrap(), sample);
+
+        let big = ProcessInfo::new(1, None, "big.exe")
+            .with_memory(u64::MAX)
+            .with_start_time(u64::MAX);
+        let pj = process_to_json(&big).to_json();
+        assert!(
+            pj.contains(r#""memory_bytes":18446744073709551615"#),
+            "{pj}"
+        );
+        assert!(pj.contains(r#""start_time":18446744073709551615"#), "{pj}");
+
+        // Values exactly representable as f64 keep the legacy Float variant,
+        // but still serialize with exact integer digits.
+        assert_eq!(
+            parse_json("9223372036854775808").unwrap(),
+            JsonValue::Float(9_223_372_036_854_775_808.0)
+        );
+        assert_eq!(
+            JsonValue::Float(9_223_372_036_854_775_808.0).to_json(),
+            "9223372036854775808"
+        );
+        // Non-representable integers become exact UInts.
+        assert_eq!(
+            parse_json("9223372036854775809").unwrap(),
+            JsonValue::UInt(9_223_372_036_854_775_809)
+        );
+        assert_eq!(
+            parse_json("18446744073709551615").unwrap(),
+            JsonValue::UInt(u64::MAX)
+        );
+        // Beyond u64 the parser still falls back to Float.
+        assert!(matches!(
+            parse_json("18446744073709551616").unwrap(),
+            JsonValue::Float(_)
+        ));
+    }
+
+    #[test]
+    fn integer_accessors_reject_out_of_range_values_instead_of_saturating() {
+        assert_eq!(JsonValue::Float(I64_UPPER_EXCLUSIVE_F64).as_i64(), None);
+        assert_eq!(JsonValue::Float(1e30).as_i64(), None);
+        assert_eq!(JsonValue::Float(f64::INFINITY).as_i64(), None);
+        assert_eq!(JsonValue::Float(i64::MIN as f64).as_i64(), Some(i64::MIN));
+        assert_eq!(JsonValue::Float(5.0).as_i64(), Some(5));
+        assert_eq!(JsonValue::UInt(u64::MAX).as_i64(), None);
+        assert_eq!(JsonValue::UInt(42).as_i64(), Some(42));
+        assert_eq!(JsonValue::UInt(u64::MAX).as_u64(), Some(u64::MAX));
+        assert_eq!(JsonValue::UInt(u64::MAX).as_u32(), None);
+        assert_eq!(JsonValue::UInt(7).as_u32(), Some(7));
+        assert_eq!(JsonValue::UInt(7).as_f64(), Some(7.0));
+        assert_eq!(JsonValue::Float(U64_UPPER_EXCLUSIVE_F64).as_u64(), None);
+        assert_eq!(parse_json("9223372036854775808").unwrap().as_i64(), None);
+        assert_eq!(
+            parse_json("18446744073709551615").unwrap().as_u64(),
+            Some(u64::MAX)
+        );
+        assert_eq!(parse_json("18446744073709551615").unwrap().as_i64(), None);
     }
 
     #[test]

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::history::{HistorySample, TrackedProcess};
+use crate::history::{average_bytes, HistorySample, TrackedProcess};
 use crate::sparkline::sparkline_scaled;
 
 /// Basic statistics for a numeric time series (CPU percentages).
@@ -61,15 +61,6 @@ fn clean_cpu(value: f32) -> f64 {
     } else {
         0.0
     }
-}
-
-#[inline]
-fn round_div_u128(sum: u128, count: usize) -> u64 {
-    if count == 0 {
-        return 0;
-    }
-    let count = count as u128;
-    ((sum + count / 2) / count).min(u64::MAX as u128) as u64
 }
 
 #[derive(Default)]
@@ -161,7 +152,7 @@ pub fn summarize(
                 a.cpu_sum / a.samples as f64
             },
             peak_cpu_percent: a.peak_cpu,
-            avg_memory_bytes: round_div_u128(a.mem_sum, a.samples),
+            avg_memory_bytes: average_bytes(a.mem_sum, a.samples),
             peak_memory_bytes: a.peak_mem,
         })
         .collect();
@@ -188,7 +179,7 @@ pub fn summarize(
         memory: MemorySummary {
             avg_percent: mem_avg_percent,
             peak_percent: mem_peak_percent,
-            avg_used_bytes: round_div_u128(mem_used_sum, count),
+            avg_used_bytes: average_bytes(mem_used_sum, count),
             peak_used_bytes: mem_peak_used,
             last_used_bytes: mem_last,
             total_bytes: mem_total,
@@ -321,6 +312,24 @@ mod tests {
         // Sample at exactly now - window is included.
         let summary = summarize(&[sample(70, 5.0, 10, 1, vec![])], 60, 130, 5).unwrap();
         assert_eq!(summary.sample_count, 1);
+    }
+
+    #[test]
+    fn byte_averages_floor_and_agree_with_history_process_stats() {
+        let samples = vec![
+            sample(10, 10.0, 100, 1, vec![(9, "worker.exe", 1.0, 100)]),
+            sample(11, 10.0, 101, 1, vec![(9, "worker.exe", 1.0, 101)]),
+        ];
+        let summary = summarize(&samples, 60, 20, 5).unwrap();
+        assert_eq!(summary.memory.avg_used_bytes, 100, "floor of 100.5");
+        let proc_summary = &summary.processes[0];
+        assert_eq!(proc_summary.avg_memory_bytes, 100, "floor of 100.5");
+
+        let points = crate::history::process_history(&samples, 9);
+        let hist_stats = crate::history::process_stats(&points).unwrap();
+        assert_eq!(hist_stats.avg_memory_bytes, proc_summary.avg_memory_bytes);
+        assert_eq!(crate::history::average_bytes(101, 2), 50);
+        assert_eq!(crate::history::average_bytes(0, 0), 0);
     }
 
     #[test]

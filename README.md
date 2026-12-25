@@ -108,7 +108,7 @@ cargo build --release --locked
 Copy-Item .\target\release\winpulse.exe "$env:USERPROFILE\bin\winpulse.exe"
 ```
 
-Requirements: Rust 1.74+ to build; Windows 10/11 x64 to run (primary target: Windows 11). Measured size of the stripped release binary on this machine: **1,804,288 bytes (~1.7 MiB)**. No admin rights, service, installer, or network access.
+Requirements: Rust 1.74+ to build; Windows 10/11 x64 to run (primary target: Windows 11). Measured size of the stripped release binary on this machine: **1,815,040 bytes (~1.7 MiB)**. No admin rights, service, installer, or network access.
 
 **Package-manager hints (manifests are on the roadmap, not published yet):**
 
@@ -161,7 +161,7 @@ Which PIDs get tracked?
 
 Examples: `winpulse list --sort mem --limit 0 --filter python --json`, `winpulse tree --sort cpu --filter chrome`, `winpulse watch --interval 0.5 --pid 18444 --pid 884`, `winpulse summary --since 1h --top 10 --json`.
 
-**Filtering** is a case-insensitive, Unicode-aware substring match over name, PID, user, status, executable path, and command line. The user-facing filter deliberately ignores winpulse's **own** command line: typing `winpulse list --filter chrome` puts `chrome` in winpulse's argv, so searching its argv would always match itself. Searching `winpulse` still finds the tool by name; other processes' command lines remain searchable. In human-readable output, control characters in filters, process names, and history data are escaped (ESC becomes `\u{1b}`, LF becomes `\n`), so they cannot inject terminal escape sequences or forge lines; `--json` output keeps the raw value JSON-escaped.
+**Filtering** is a case-insensitive, Unicode-aware substring match over name, PID, user, status, executable path, and command line. Command-line matching checks each argument and the joined `cmdline_string()`, so phrases spanning arguments (for example `cargo.exe build` or `build --release`) match. The user-facing filter deliberately ignores the command line of winpulse **and its ancestor chain**: typing `winpulse list --filter chrome` puts `chrome` into winpulse's argv, and running it through a wrapper such as `cmd /c "winpulse ... --filter chrome"` or `powershell -Command "winpulse ... --filter chrome"` puts it into the wrapper shell's argv too. Command-line-only matches from winpulse and those ancestors are suppressed so `--filter X` never returns the shell you ran it from; those processes remain searchable by name, PID, user, status, and executable path, and unrelated processes' command lines stay searchable. Filtering for `winpulse` still finds the tool by name. In human-readable output, control characters in filters, process names, and history data are escaped (ESC becomes `\u{1b}`, LF becomes `\n`), so they cannot inject terminal escape sequences or forge lines; `--json` output keeps the raw value JSON-escaped.
 
 ### TUI keys
 
@@ -245,8 +245,8 @@ TOP TRACKED PROCESSES BY AVG CPU
 Every non-TUI command supports `--json` and prints one compact document per invocation (except continuous `watch --json`, which is JSON Lines, one sample per tick). Agent-relevant behavior:
 
 - **Exit codes:** `0` success, `1` error or refusal (clap usage errors exit `2`). With `--json`, failures are still valid JSON on stdout with `"error"` so an agent can parse one stream.
-- **No self-matches:** display filters ignore winpulse's own argv (see [Commands](#commands)).
-- **Stable fields:** field names and order are deterministic; optional values are JSON `null`, never omitted. Numbers are rounded to two decimals where they come from `f32` CPU measurements; byte counts and timestamps are integers.
+- **No self-matches:** display filters ignore the command line of winpulse and its ancestor chain — wrapper shells such as `cmd /c` and `powershell -Command` do not match the query literal in their own argv (see [Commands](#commands)).
+- **Stable fields:** field names and order are deterministic; optional values are JSON `null`, never omitted. Numbers are rounded to two decimals where they come from `f32` CPU measurements; byte counts and timestamps are integers, and `u64` values above `i64::MAX` are emitted with exact digits (never rounded through `f64`). `history <pid> --json` and `summary --json` use the same floor-division rule for `avg_memory_bytes`.
 - **Safe defaults:** `kill --json` refuses critical PIDs/names with `"refused": true` and an empty `results` array. Never pass `--force` from automation.
 - **Headless rewind:** `history`, `history <pid>`, `summary`, `kill`, `list`, `tree`, and `top` never need the TUI or another daemon.
 
@@ -391,7 +391,7 @@ tests/cli.rs      binary-level integration tests (isolated --state-dir, never ki
 
 **Dependencies (4 direct):** [`sysinfo`](https://crates.io/crates/sysinfo) 0.30 (process/memory/CPU collection, default features off), [`ratatui`](https://crates.io/crates/ratatui) 0.29 (TUI, crossterm-only features), [`crossterm`](https://crates.io/crates/crossterm) 0.28 (terminal backend/events), [`clap`](https://crates.io/crates/clap) 4.5 with `derive` (CLI). No serde, tokio, chrono, or anyhow; JSON and date math are hand-rolled. No `unsafe` in winpulse code. Release profile: thin LTO, one codegen unit, stripped.
 
-**Tests:** `cargo test` covers tree building (orphans, cycles, duplicate PIDs, PID reuse, prefixes, pruned filters), sorting tiebreakers, filtering (including the self-cmdline rule), sparkline levels/tails, formatters and UTC dates, ring buffer eviction, history store persistence/corruption tolerance, subtree aggregation, summary aggregation, JSON parser/serializer/schema round-trips, critical-PID/self guards, TUI key handling and TestBackend snapshots, `--keep` bounds, control-character escaping, invalid state paths, BOM/invalid-UTF-8 history files, plus 9 binary-level integration tests. The live collector test checks the current process appears in a real snapshot; integration tests guard against killing anything real.
+**Tests:** `cargo test` covers tree building (orphans, cycles, duplicate PIDs, PID reuse, prefixes, pruned filters), sorting tiebreakers, filtering (self-cmdline and wrapper-ancestor rules, phrases spanning arguments), sparkline levels/tails, formatters and UTC dates, ring buffer eviction, history store persistence/corruption tolerance, subtree aggregation, summary aggregation, consistent byte-average rounding, JSON parser/serializer/schema round-trips (including exact `u64` digits above `i64::MAX` and non-saturating integer accessors), critical-PID/self guards, TUI key handling and TestBackend snapshots, `--keep` bounds, control-character escaping, invalid state paths, BOM/invalid-UTF-8 history files, plus 13 binary-level integration tests. The live collector test checks the current process appears in a real snapshot; integration tests guard against killing anything real.
 
 **CI:** `.github/workflows/ci.yml` runs `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --all-targets`, and `cargo build --release --locked` on `windows-latest` and `ubuntu-latest`.
 
@@ -427,7 +427,7 @@ Snapshot: 2026-12-25. Task Manager and Argus cells summarize their public docs/b
 ## Roadmap
 
 **v0.1.0 — this release**
-TUI (sortable table, tree toggle, `/` search, confirm-kill, detail pane, 60-sample header sparklines, configurable interval); `list`, `tree`, `kill`, `watch`, `history`, `summary`, `top`; hand-rolled JSON everywhere; persisted atomic ring buffer; orphan/cycle-safe tree; subtree aggregation; critical-PID/name/self guards; 136 tests; Windows + Ubuntu CI.
+TUI (sortable table, tree toggle, `/` search, confirm-kill, detail pane, 60-sample header sparklines, configurable interval); `list`, `tree`, `kill`, `watch`, `history`, `summary`, `top`; hand-rolled JSON everywhere; persisted atomic ring buffer; orphan/cycle-safe tree; subtree aggregation; critical-PID/name/self guards; 147 tests; Windows + Ubuntu CI.
 
 **v0.2 — near term**
 - Config file + TUI themes and high-contrast preset (aligning with the previews in `extras/themes/`).

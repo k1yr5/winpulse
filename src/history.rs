@@ -148,6 +148,19 @@ pub struct ProcessStats {
     pub peak_memory_bytes: u64,
 }
 
+/// Integer average of non-negative byte counts, rounded down (floor division).
+///
+/// Shared by [`process_stats`] and [`crate::summary::summarize`] so the
+/// `avg_memory_bytes` field has identical semantics in `history <pid> --json`
+/// and `summary --json`. Uses `u128` accumulation to avoid overflow and
+/// saturates only at `u64::MAX`.
+pub fn average_bytes(sum: u128, count: usize) -> u64 {
+    if count == 0 {
+        return 0;
+    }
+    (sum / count as u128).min(u64::MAX as u128) as u64
+}
+
 /// Extracts the chronological samples in which `pid` was tracked.
 pub fn process_history(samples: &[HistorySample], pid: u32) -> Vec<ProcessSample> {
     samples
@@ -179,7 +192,7 @@ pub fn process_stats(points: &[ProcessSample]) -> Option<ProcessStats> {
     Some(ProcessStats {
         avg_cpu_percent: cpu_sum / count,
         peak_cpu_percent: peak_cpu,
-        avg_memory_bytes: (mem_sum / points.len() as u128).min(u64::MAX as u128) as u64,
+        avg_memory_bytes: average_bytes(mem_sum, points.len()),
         peak_memory_bytes,
     })
 }
