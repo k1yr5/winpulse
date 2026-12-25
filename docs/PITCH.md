@@ -30,7 +30,7 @@ Everything here is original and MIT-licensed with the rest of the repo.
 
 ### A. For Windows power users
 
-> winpulse is a fast native Rust task manager for Windows 11. Get a real process tree, live CPU and memory sparklines, instant search, one-key kill-tree, and a rewind ring buffer that shows exactly what spiked in the last 60 seconds. No Electron, no browser.
+> winpulse is a fast native Rust task manager for Windows 11. Get a real process tree, live CPU and memory sparklines, instant search, confirmed kill-tree, and a rewind ring buffer that shows exactly what spiked in the last 60 seconds. No Electron, no browser.
 
 ### B. For agent builders and automation
 
