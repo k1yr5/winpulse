@@ -1,136 +1,71 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-labelledby="wp-banner-title wp-banner-desc">
-  <title id="wp-banner-title">winpulse — Task Manager with a rewind button.</title>
-  <desc id="wp-banner-desc">Dark banner with the winpulse wordmark, a green-to-cyan heartbeat trace in a terminal panel, and feature chips for process tree, sparklines, rewind ring buffer and JSON output.</desc>
-  <defs>
-    <linearGradient id="bn-bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#050910"/>
-      <stop offset="0.55" stop-color="#081221"/>
-      <stop offset="1" stop-color="#0A1A2C"/>
-    </linearGradient>
-    <radialGradient id="bn-glow-g" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="#34F5A4" stop-opacity="0.28"/>
-      <stop offset="1" stop-color="#34F5A4" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="bn-glow-c" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="#22D3EE" stop-opacity="0.24"/>
-      <stop offset="1" stop-color="#22D3EE" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="bn-pulse" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#34F5A4"/>
-      <stop offset="1" stop-color="#22D3EE"/>
-    </linearGradient>
-    <linearGradient id="bn-fade" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#34F5A4" stop-opacity="0.15"/>
-      <stop offset="1" stop-color="#22D3EE" stop-opacity="0.15"/>
-    </linearGradient>
-    <linearGradient id="bn-area" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#22D3EE" stop-opacity="0.28"/>
-      <stop offset="1" stop-color="#22D3EE" stop-opacity="0"/>
-    </linearGradient>
-    <pattern id="bn-grid" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0 H0 V32" fill="none" stroke="#8FB4D9" stroke-opacity="0.055" stroke-width="1"/>
-    </pattern>
-    <filter id="bn-blur" x="-40%" y="-40%" width="180%" height="180%">
-      <feGaussianBlur stdDeviation="5" result="b"/>
-      <feMerge>
-        <feMergeNode in="b"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
-    <filter id="bn-soft" x="-40%" y="-40%" width="180%" height="180%">
-      <feGaussianBlur stdDeviation="2.4" result="b"/>
-      <feMerge>
-        <feMergeNode in="b"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
-    <clipPath id="bn-clip">
-      <rect x="2" y="2" width="1276" height="316" rx="24"/>
-    </clipPath>
-  </defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-labelledby="wp-title wp-desc">
+  <title id="wp-title">winpulse</title>
+  <desc id="wp-desc">Clean light banner for winpulse with wordmark, tagline, install command, and a real process-tree excerpt with rewind buffer sparkline.</desc>
 
-  <g clip-path="url(#bn-clip)">
-    <rect width="1280" height="320" fill="url(#bn-bg)"/>
-    <rect width="1280" height="320" fill="url(#bn-grid)"/>
-    <circle cx="120" cy="300" r="300" fill="url(#bn-glow-g)"/>
-    <circle cx="1180" cy="20" r="320" fill="url(#bn-glow-c)"/>
+  <!-- Flat cool off-white surface -->
+  <rect x="0.5" y="0.5" width="1279" height="319" rx="6" fill="#F5F7FA" stroke="#D5DCE4" stroke-width="1"/>
 
-    <!-- mark -->
-    <g transform="translate(64 56)">
-      <rect x="2" y="2" width="68" height="68" rx="18" fill="#0A1626" stroke="url(#bn-pulse)" stroke-width="2.2"/>
-      <path d="M11 37 H23 L28 22 L36 52 L43 30 L48 37 H61"
-            fill="none" stroke="url(#bn-pulse)" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" filter="url(#bn-soft)"/>
-      <circle cx="61" cy="37" r="2.8" fill="#22D3EE"/>
-    </g>
+  <!-- Left column -->
+  <g transform="translate(64, 58)">
+    <!-- Minimal flat mark: solid slate square with crisp pulse line -->
+    <rect x="0" y="0" width="42" height="42" rx="6" fill="#111827"/>
+    <polyline points="7,22 14,22 18,12 23,31 28,18 31,22 35,22" fill="none" stroke="#60A5FA" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
 
-    <!-- wordmark -->
-    <text x="152" y="114" font-family="'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif" font-size="80" font-weight="800" letter-spacing="-2.8">
-      <tspan fill="#F2F8FF">win</tspan><tspan fill="url(#bn-pulse)">pulse</tspan>
+    <text x="58" y="32" font-family="'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" font-size="38" font-weight="700" letter-spacing="-1.2" fill="#111827">winpulse</text>
+
+    <text x="0" y="96" font-family="'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" font-size="22" font-weight="500" letter-spacing="-0.3" fill="#1F2937">Windows Task Manager with a rewind buffer.</text>
+    <text x="0" y="126" font-family="'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="400" fill="#5B6675">Native Rust TUI and JSON CLI with process trees, sparklines, 720-sample history and kill guards.</text>
+
+    <!-- Single understated command block -->
+    <rect x="0" y="156" width="290" height="40" rx="5" fill="#E9EEF4" stroke="#CFD7E1" stroke-width="1"/>
+    <text x="14" y="181" font-family="'Cascadia Mono', 'SFMono-Regular', Consolas, monospace" font-size="13.5" fill="#111827">
+      <tspan fill="#2563EB">&gt;</tspan><tspan dx="8">winpulse history --last 60</tspan>
     </text>
-
-    <!-- tagline -->
-    <text x="66" y="166" font-family="'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif" font-size="27" font-weight="500" fill="#A9BCD0">Task Manager with a rewind button.</text>
-
-    <!-- chips -->
-    <g font-family="'Cascadia Code', 'Consolas', 'SF Mono', monospace" font-size="14.5" font-weight="600">
-      <g transform="translate(66 198)">
-        <rect width="128" height="34" rx="17" fill="#0E2030" stroke="#1F4256" stroke-width="1.4"/>
-        <circle cx="18" cy="17" r="3.5" fill="#34F5A4"/>
-        <text x="30" y="22" fill="#C9E6F5">process tree</text>
-      </g>
-      <g transform="translate(204 198)">
-        <rect width="112" height="34" rx="17" fill="#0E2030" stroke="#1F4256" stroke-width="1.4"/>
-        <circle cx="18" cy="17" r="3.5" fill="#22D3EE"/>
-        <text x="30" y="22" fill="#C9E6F5">sparklines</text>
-      </g>
-      <g transform="translate(326 198)">
-        <rect width="152" height="34" rx="17" fill="#0E2030" stroke="#1F4256" stroke-width="1.4"/>
-        <circle cx="18" cy="17" r="3.5" fill="#34F5A4"/>
-        <text x="30" y="22" fill="#C9E6F5">rewind buffer</text>
-      </g>
-      <g transform="translate(488 198)">
-        <rect width="136" height="34" rx="17" fill="#0E2030" stroke="#1F4256" stroke-width="1.4"/>
-        <circle cx="18" cy="17" r="3.5" fill="#22D3EE"/>
-        <text x="30" y="22" fill="#C9E6F5">--json output</text>
-      </g>
-    </g>
-
-    <!-- footer line -->
-    <text x="68" y="278" font-family="'Cascadia Code', 'Consolas', 'SF Mono', monospace" font-size="13.5" fill="#6F89A6" letter-spacing="0.6">native rust · windows 11 · live tui + one-shot cli</text>
-
-    <!-- terminal panel -->
-    <g transform="translate(724 40)">
-      <rect x="0" y="0" width="496" height="240" rx="18" fill="#07111E" fill-opacity="0.94" stroke="#1C3A52" stroke-width="1.5"/>
-      <rect x="0" y="0" width="496" height="38" rx="18" fill="#0B1B2D"/>
-      <rect x="0" y="22" width="496" height="16" fill="#0B1B2D"/>
-      <line x1="0" y1="38" x2="496" y2="38" stroke="#16324A" stroke-width="1"/>
-      <circle cx="22" cy="19" r="5" fill="#34F5A4" fill-opacity="0.9"/>
-      <circle cx="40" cy="19" r="5" fill="#22D3EE" fill-opacity="0.75"/>
-      <circle cx="58" cy="19" r="5" fill="#33506B"/>
-      <text x="80" y="24" font-family="'Cascadia Code', 'Consolas', 'SF Mono', monospace" font-size="13.5" fill="#8FA9C2">winpulse --watch --rewind 60s</text>
-      <rect x="404" y="11" width="74" height="17" rx="8.5" fill="#0F2C3C" stroke="#1F5666" stroke-width="1"/>
-      <text x="441" y="23.5" text-anchor="middle" font-family="'Cascadia Code', 'Consolas', 'SF Mono', monospace" font-size="10.5" font-weight="700" fill="#34F5A4">● LIVE</text>
-
-      <!-- cpu sparkline + heartbeat trace -->
-      <text x="24" y="64" font-family="'Cascadia Code', 'Consolas', 'SF Mono', monospace" font-size="11.5" fill="#6F89A6">CPU % · last 60s</text>
-      <text x="472" y="64" text-anchor="end" font-family="'Cascadia Code', 'Consolas', 'SF Mono', monospace" font-size="11.5" font-weight="700" fill="#34F5A4">98.2%</text>
-
-      <path d="M24 132 L58 130 L84 134 L112 128 L140 133 L168 130 L196 135 L224 129 L250 132 L276 128 L300 134 L324 130 L344 132 L360 106 L376 58 L390 138 L404 84 L418 128 L432 131 L448 129 L472 131 L472 172 L24 172 Z" fill="url(#bn-area)" opacity="0.8"/>
-      <polyline points="24,132 58,130 84,134 112,128 140,133 168,130 196,135 224,129 250,132 276,128 300,134 324,130 344,132 360,106 376,58 390,138 404,84 418,128 432,131 448,129 472,131"
-                fill="none" stroke="url(#bn-pulse)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" filter="url(#bn-blur)"/>
-      <circle cx="376" cy="58" r="5" fill="#34F5A4"/>
-      <circle cx="376" cy="58" r="10" fill="none" stroke="#34F5A4" stroke-opacity="0.35" stroke-width="1.5"/>
-      <line x1="376" y1="68" x2="376" y2="172" stroke="#34F5A4" stroke-opacity="0.3" stroke-width="1" stroke-dasharray="3 4"/>
-
-      <!-- rewind bracket -->
-      <path d="M30 186 H330" stroke="#22D3EE" stroke-opacity="0.5" stroke-width="1.4"/>
-      <path d="M330 186 l-8 -4 v8 z" fill="#22D3EE" fill-opacity="0.8"/>
-      <text x="32" y="205" font-family="'Cascadia Code', 'Consolas', 'SF Mono', monospace" font-size="11.5" fill="#7FA6C2">rewind ring buffer · 600 samples</text>
-      <text x="472" y="205" text-anchor="end" font-family="'Cascadia Code', 'Consolas', 'SF Mono', monospace" font-size="11.5" fill="#34F5A4">spike: node.exe · pid 48212</text>
-      <circle cx="38" cy="222" r="3.5" fill="#34F5A4"/>
-      <text x="50" y="226" font-family="'Cascadia Code', 'Consolas', 'SF Mono', monospace" font-size="11.5" fill="#9FB3C8">cpu  98.2%   mem  1.4 GB   ← 0s ago</text>
-    </g>
+    <text x="310" y="181" font-family="'Cascadia Mono', 'SFMono-Regular', Consolas, monospace" font-size="12" fill="#647082">Windows 11 · Rust · MIT</text>
   </g>
 
-  <rect x="2" y="2" width="1276" height="316" rx="24" fill="none" stroke="#1A3048" stroke-width="2"/>
+  <!-- Vertical divider -->
+  <line x1="752" y1="48" x2="752" y2="272" stroke="#D5DCE4" stroke-width="1"/>
+
+  <!-- Right column: clean real process tree snippet -->
+  <g transform="translate(792, 56)" font-family="'Cascadia Mono', 'SFMono-Regular', Consolas, monospace">
+    <text x="0" y="4" font-size="11.5" font-weight="600" fill="#5B6675">PROCESS TREE · REWIND 60/720</text>
+    <text x="424" y="4" text-anchor="end" font-size="11.5" font-weight="600" fill="#2563EB">CPU 62.2%</text>
+
+    <!-- Minimal crisp flat sparkline -->
+    <polyline points="0,34 18,32 36,28 54,24 72,27 90,33 108,36 126,38 144,34 162,27 180,22 198,17 216,15 234,20 252,29 270,35 288,37 306,33 324,25 342,19 360,21 378,24 396,29 424,26" fill="none" stroke="#2563EB" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <line x1="0" y1="48" x2="424" y2="48" stroke="#D5DCE4" stroke-width="1"/>
+
+    <g font-size="12.5">
+      <text x="0" y="76" fill="#5B6675">PID</text>
+      <text x="58" y="76" fill="#5B6675">NAME</text>
+      <text x="342" y="76" text-anchor="end" fill="#5B6675">CPU</text>
+      <text x="424" y="76" text-anchor="end" fill="#5B6675">MEM</text>
+
+      <text x="0" y="104" fill="#647082">1000</text>
+      <text x="58" y="104" fill="#111827">explorer.exe</text>
+      <text x="342" y="104" text-anchor="end" fill="#5B6675">1.4%</text>
+      <text x="424" y="104" text-anchor="end" fill="#5B6675">118 MiB</text>
+
+      <text x="0" y="130" fill="#647082">1400</text>
+      <text x="72" y="130" fill="#111827">├─ chrome.exe</text>
+      <text x="342" y="130" text-anchor="end" fill="#111827">18.6%</text>
+      <text x="424" y="130" text-anchor="end" fill="#5B6675">691 MiB</text>
+
+      <text x="0" y="156" fill="#647082">1200</text>
+      <text x="72" y="156" fill="#111827">└─ pwsh.exe</text>
+      <text x="342" y="156" text-anchor="end" fill="#5B6675">1.1%</text>
+      <text x="424" y="156" text-anchor="end" fill="#5B6675">82 MiB</text>
+
+      <text x="0" y="182" fill="#647082">1300</text>
+      <text x="92" y="182" fill="#111827">└─ cargo.exe</text>
+      <text x="342" y="182" text-anchor="end" fill="#2563EB" font-weight="600">51.6%</text>
+      <text x="424" y="182" text-anchor="end" fill="#5B6675">238 MiB</text>
+
+      <text x="0" y="208" fill="#647082">1310</text>
+      <text x="112" y="208" fill="#111827">└─ rustc.exe</text>
+      <text x="342" y="208" text-anchor="end" fill="#2563EB" font-weight="600">72.6%</text>
+      <text x="424" y="208" text-anchor="end" fill="#5B6675">486 MiB</text>
+    </g>
+  </g>
 </svg>

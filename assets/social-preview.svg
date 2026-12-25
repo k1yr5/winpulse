@@ -1,125 +1,90 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-labelledby="wp-social-title wp-social-desc">
-  <title id="wp-social-title">winpulse — Task Manager with a rewind button.</title>
-  <desc id="wp-social-desc">Social preview card: dark gradient, green and cyan heartbeat trace, winpulse wordmark, tagline, and three feature cards.</desc>
-  <defs>
-    <linearGradient id="sp-bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#04080E"/>
-      <stop offset="0.5" stop-color="#081322"/>
-      <stop offset="1" stop-color="#0A1B2E"/>
-    </linearGradient>
-    <radialGradient id="sp-glow-g" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="#34F5A4" stop-opacity="0.3"/>
-      <stop offset="1" stop-color="#34F5A4" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="sp-glow-c" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="#22D3EE" stop-opacity="0.28"/>
-      <stop offset="1" stop-color="#22D3EE" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="sp-pulse" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#34F5A4"/>
-      <stop offset="0.55" stop-color="#2FE9C0"/>
-      <stop offset="1" stop-color="#22D3EE"/>
-    </linearGradient>
-    <linearGradient id="sp-area" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#2FE9C0" stop-opacity="0.22"/>
-      <stop offset="1" stop-color="#22D3EE" stop-opacity="0"/>
-    </linearGradient>
-    <linearGradient id="sp-card" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#0D1C2E" stop-opacity="0.95"/>
-      <stop offset="1" stop-color="#091524" stop-opacity="0.95"/>
-    </linearGradient>
-    <pattern id="sp-grid" width="40" height="40" patternUnits="userSpaceOnUse">
-      <path d="M40 0 H0 V40" fill="none" stroke="#8FB4D9" stroke-opacity="0.05" stroke-width="1"/>
-    </pattern>
-    <filter id="sp-blur" x="-40%" y="-40%" width="180%" height="180%">
-      <feGaussianBlur stdDeviation="7" result="b"/>
-      <feMerge>
-        <feMergeNode in="b"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
-    <filter id="sp-soft" x="-40%" y="-40%" width="180%" height="180%">
-      <feGaussianBlur stdDeviation="3.2" result="b"/>
-      <feMerge>
-        <feMergeNode in="b"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
-    <clipPath id="sp-clip">
-      <rect x="2" y="2" width="1276" height="636" rx="28"/>
-    </clipPath>
-  </defs>
+  <title id="wp-social-title">winpulse</title>
+  <desc id="wp-social-desc">Cool light social preview card for winpulse showing wordmark, tagline, install command, CPU sparkline, and a real process tree excerpt.</desc>
 
-  <g clip-path="url(#sp-clip)">
-    <rect width="1280" height="640" fill="url(#sp-bg)"/>
-    <rect width="1280" height="640" fill="url(#sp-grid)"/>
-    <circle cx="160" cy="620" r="440" fill="url(#sp-glow-g)"/>
-    <circle cx="1180" cy="60" r="460" fill="url(#sp-glow-c)"/>
+  <rect x="0" y="0" width="1280" height="640" fill="#F5F7FA"/>
+  <rect x="0.5" y="0.5" width="1279" height="639" fill="none" stroke="#D5DCE4" stroke-width="1"/>
 
-    <!-- top row: mark + wordmark + pill -->
-    <g transform="translate(80 68)">
-      <rect x="2" y="2" width="84" height="84" rx="22" fill="#0A1626" stroke="url(#sp-pulse)" stroke-width="2.6"/>
-      <circle cx="44" cy="44" r="31" fill="none" stroke="#22D3EE" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="8 7"/>
-      <path d="M13 46 H26 L32 26 L41 62 L48 38 L54 46 H75"
-            fill="none" stroke="url(#sp-pulse)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" filter="url(#sp-soft)"/>
-      <circle cx="75" cy="46" r="3.2" fill="#22D3EE"/>
-    </g>
-    <text x="192" y="140" font-family="'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif" font-size="106" font-weight="800" letter-spacing="-3.8">
-      <tspan fill="#F2F8FF">win</tspan><tspan fill="url(#sp-pulse)">pulse</tspan>
+  <!-- Left column -->
+  <g transform="translate(80, 96)">
+    <rect x="0" y="0" width="56" height="56" rx="8" fill="#111827"/>
+    <polyline points="10,29 19,29 24,15 31,42 37,23 41,29 46,29" fill="none" stroke="#60A5FA" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <text x="0" y="144" font-family="'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" font-size="82" font-weight="700" letter-spacing="-2.8" fill="#111827">winpulse</text>
+
+    <text x="0" y="214" font-family="'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" font-size="30" font-weight="500" letter-spacing="-0.4" fill="#1F2937">Windows Task Manager</text>
+    <text x="0" y="254" font-family="'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" font-size="30" font-weight="500" letter-spacing="-0.4" fill="#2563EB">with a rewind buffer.</text>
+
+    <text x="0" y="314" font-family="'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" font-size="18" fill="#5B6675">See what spiked 40 seconds ago, which child process</text>
+    <text x="0" y="342" font-family="'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" font-size="18" fill="#5B6675">did it, and inspect or kill the tree from TUI or JSON CLI.</text>
+
+    <rect x="0" y="388" width="290" height="48" rx="5" fill="#E9EEF4" stroke="#CFD7E1" stroke-width="1"/>
+    <text x="18" y="418" font-family="'Cascadia Mono', 'SFMono-Regular', Consolas, monospace" font-size="14.5" fill="#111827">
+      <tspan fill="#2563EB">&gt;</tspan><tspan dx="10">winpulse history --last 60</tspan>
     </text>
+  </g>
 
-    <g transform="translate(940 84)">
-      <rect width="260" height="44" rx="22" fill="#0C1F30" stroke="#1F4256" stroke-width="1.5"/>
-      <circle cx="26" cy="22" r="5" fill="#34F5A4"/>
-      <text x="42" y="27.5" font-family="'Cascadia Code', 'Consolas', 'SF Mono', monospace" font-size="16" font-weight="600" fill="#BFE3F2">native rust · windows 11</text>
-    </g>
+  <!-- Vertical divider -->
+  <line x1="680" y1="88" x2="680" y2="516" stroke="#D5DCE4" stroke-width="1"/>
 
-    <!-- tagline -->
-    <text x="84" y="226" font-family="'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif" font-size="44" font-weight="600" fill="#DDEBF8" letter-spacing="-0.6">Task Manager with a rewind button<tspan fill="#34F5A4">.</tspan></text>
-    <text x="86" y="272" font-family="'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif" font-size="21" fill="#8FA9C2">See what spiked, when it spiked, and which child process did it — then end the whole subtree in one keystroke.</text>
+  <!-- Right column: clean real process table & sparkline -->
+  <g transform="translate(728, 108)" font-family="'Cascadia Mono', 'SFMono-Regular', Consolas, monospace">
+    <text x="0" y="0" font-size="12" font-weight="600" fill="#5B6675">CPU · LAST 60 SAMPLES</text>
+    <text x="472" y="0" text-anchor="end" font-size="12" font-weight="600" fill="#2563EB">62.2% · MEM 44.8%</text>
 
-    <!-- heartbeat trace -->
-    <path d="M0 392 L150 390 L214 386 L268 394 L330 388 L406 392 L470 388 L524 392 L566 388 L600 380 L628 392 L664 356 L704 300 L738 436 L774 356 L804 392 L838 386 L886 392 L940 388 L996 394 L1060 388 L1120 392 L1180 388 L1232 392 L1280 390 L1280 470 L0 470 Z"
-          fill="url(#sp-area)" opacity="0.9"/>
-    <polyline points="0,392 150,390 214,386 268,394 330,388 406,392 470,388 524,392 566,388 600,380 628,392 664,356 704,300 738,436 774,356 804,392 838,386 886,392 940,388 996,394 1060,388 1120,392 1180,388 1232,392 1280,390"
-              fill="none" stroke="url(#sp-pulse)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" filter="url(#sp-blur)"/>
-    <line x1="704" y1="314" x2="704" y2="470" stroke="#34F5A4" stroke-opacity="0.35" stroke-width="1.5" stroke-dasharray="4 6"/>
-    <circle cx="704" cy="300" r="7" fill="#34F5A4"/>
-    <circle cx="704" cy="300" r="15" fill="none" stroke="#34F5A4" stroke-opacity="0.4" stroke-width="2"/>
-    <g transform="translate(722 268)">
-      <rect width="214" height="30" rx="15" fill="#0B2233" stroke="#1F5666" stroke-width="1.3"/>
-      <text x="107" y="20" text-anchor="middle" font-family="'Cascadia Code', 'Consolas', 'SF Mono', monospace" font-size="13.5" font-weight="600" fill="#34F5A4">cpu spike 98.2% · node.exe</text>
-    </g>
+    <!-- Crisp flat line chart -->
+    <rect x="0" y="20" width="472" height="86" rx="4" fill="#FFFFFF" stroke="#D5DCE4" stroke-width="1"/>
+    <line x1="0" y1="63" x2="472" y2="63" stroke="#EDF1F5" stroke-width="1"/>
+    <polyline points="14,72 36,68 58,58 80,52 102,60 124,74 146,82 168,85 190,78 212,64 234,54 256,42 278,34 300,32 322,48 344,62 366,76 388,80 410,66 432,50 458,56" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="300" cy="32" r="4" fill="#2563EB"/>
 
-    <!-- feature cards -->
-    <g font-family="'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif">
-      <g transform="translate(80 486)">
-        <rect width="360" height="112" rx="18" fill="url(#sp-card)" stroke="#1B3852" stroke-width="1.5"/>
-        <rect x="22" y="24" width="38" height="38" rx="11" fill="#0E2A2C" stroke="#1E5A4A" stroke-width="1.4"/>
-        <path d="M32 36 V50 M42 30 V50 M52 40 V50" stroke="#34F5A4" stroke-width="3.4" stroke-linecap="round"/>
-        <text x="74" y="42" font-size="19.5" font-weight="700" fill="#EAF3FB">Process tree + live sparklines</text>
-        <text x="74" y="68" font-size="15.5" fill="#8FA9C2">CPU and memory as it happens,</text>
-        <text x="74" y="89" font-size="15.5" fill="#8FA9C2">not a 1-second slideshow.</text>
-      </g>
-      <g transform="translate(460 486)">
-        <rect width="360" height="112" rx="18" fill="url(#sp-card)" stroke="#1B3852" stroke-width="1.5"/>
-        <rect x="22" y="24" width="38" height="38" rx="11" fill="#0C2638" stroke="#1C5470" stroke-width="1.4"/>
-        <path d="M52 35 A12 12 0 1 0 54 46" fill="none" stroke="#22D3EE" stroke-width="3.2" stroke-linecap="round"/>
-        <path d="M53 28 V36 H45" fill="none" stroke="#22D3EE" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-        <text x="74" y="42" font-size="19.5" font-weight="700" fill="#EAF3FB">Rewind ring buffer</text>
-        <text x="74" y="68" font-size="15.5" fill="#8FA9C2">Scrub the last 60 seconds to see</text>
-        <text x="74" y="89" font-size="15.5" fill="#8FA9C2">what spiked, and who caused it.</text>
-      </g>
-      <g transform="translate(840 486)">
-        <rect width="360" height="112" rx="18" fill="url(#sp-card)" stroke="#1B3852" stroke-width="1.5"/>
-        <rect x="22" y="24" width="38" height="38" rx="11" fill="#0E2A2C" stroke="#1E5A4A" stroke-width="1.4"/>
-        <path d="M32 35 L39 42 L52 29 M32 47 L39 42" fill="none" stroke="#34F5A4" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-        <text x="74" y="42" font-size="19.5" font-weight="700" fill="#EAF3FB">Agent-ready JSON + TUI</text>
-        <text x="74" y="68" font-size="15.5" fill="#8FA9C2">One command for humans,</text>
-        <text x="74" y="89" font-size="15.5" fill="#8FA9C2">one flag for scripts and agents.</text>
-      </g>
+    <!-- Process table -->
+    <g transform="translate(0, 146)" font-size="13.5">
+      <text x="0" y="0" fill="#5B6675" font-size="11.5" font-weight="600">PID</text>
+      <text x="64" y="0" fill="#5B6675" font-size="11.5" font-weight="600">PROCESS</text>
+      <text x="378" y="0" text-anchor="end" fill="#5B6675" font-size="11.5" font-weight="600">CPU%</text>
+      <text x="472" y="0" text-anchor="end" fill="#5B6675" font-size="11.5" font-weight="600">MEM</text>
+      <line x1="0" y1="14" x2="472" y2="14" stroke="#111827" stroke-width="1.2"/>
+
+      <text x="0" y="46" fill="#647082">1500</text>
+      <text x="64" y="46" fill="#111827">Code.exe</text>
+      <text x="378" y="46" text-anchor="end" fill="#5B6675">5.5%</text>
+      <text x="472" y="46" text-anchor="end" fill="#5B6675">534 MiB</text>
+      <line x1="0" y1="62" x2="472" y2="62" stroke="#E5EAF0" stroke-width="1"/>
+
+      <text x="0" y="92" fill="#647082">1501</text>
+      <text x="80" y="92" fill="#111827">└─ rust-analyzer.exe</text>
+      <text x="378" y="92" text-anchor="end" fill="#111827">9.5%</text>
+      <text x="472" y="92" text-anchor="end" fill="#5B6675">352 MiB</text>
+      <line x1="0" y1="108" x2="472" y2="108" stroke="#E5EAF0" stroke-width="1"/>
+
+      <text x="0" y="138" fill="#647082">1000</text>
+      <text x="64" y="138" fill="#111827">explorer.exe</text>
+      <text x="378" y="138" text-anchor="end" fill="#5B6675">1.4%</text>
+      <text x="472" y="138" text-anchor="end" fill="#5B6675">118 MiB</text>
+      <line x1="0" y1="154" x2="472" y2="154" stroke="#E5EAF0" stroke-width="1"/>
+
+      <text x="0" y="184" fill="#647082">1400</text>
+      <text x="80" y="184" fill="#111827">├─ chrome.exe</text>
+      <text x="378" y="184" text-anchor="end" fill="#111827">18.6%</text>
+      <text x="472" y="184" text-anchor="end" fill="#5B6675">691 MiB</text>
+      <line x1="0" y1="200" x2="472" y2="200" stroke="#E5EAF0" stroke-width="1"/>
+
+      <text x="0" y="230" fill="#647082">1300</text>
+      <text x="102" y="230" fill="#111827">└─ cargo.exe</text>
+      <text x="378" y="230" text-anchor="end" fill="#2563EB" font-weight="600">51.6%</text>
+      <text x="472" y="230" text-anchor="end" fill="#5B6675">238 MiB</text>
+      <line x1="0" y1="246" x2="472" y2="246" stroke="#E5EAF0" stroke-width="1"/>
+
+      <text x="0" y="276" fill="#647082">1310</text>
+      <text x="124" y="276" fill="#111827">└─ rustc.exe</text>
+      <text x="378" y="276" text-anchor="end" fill="#2563EB" font-weight="600">72.6%</text>
+      <text x="472" y="276" text-anchor="end" fill="#5B6675">486 MiB</text>
     </g>
   </g>
 
-  <rect x="2" y="2" width="1276" height="636" rx="28" fill="none" stroke="#1A3048" stroke-width="2"/>
+  <!-- Bottom rule -->
+  <line x1="80" y1="572" x2="1200" y2="572" stroke="#D5DCE4" stroke-width="1"/>
+  <text x="80" y="602" font-family="'Cascadia Mono', 'SFMono-Regular', Consolas, monospace" font-size="12.5" fill="#5B6675">RUST 1.74+  ·  WINDOWS 11  ·  720-SAMPLE RING BUFFER  ·  --JSON CLI</text>
+  <text x="1200" y="602" text-anchor="end" font-family="'Cascadia Mono', 'SFMono-Regular', Consolas, monospace" font-size="12.5" fill="#5B6675">MIT · github.com/k1yr5/winpulse</text>
 </svg>
