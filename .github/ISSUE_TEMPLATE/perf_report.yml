@@ -1,0 +1,124 @@
+name: Performance report
+description: Report slow startup, high CPU or memory use, laggy refresh, or bloated JSON output.
+title: "[Perf]: "
+labels: ["performance"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Performance is a feature for a task manager: winpulse should watch the machine without becoming the problem. Use this form for startup time, refresh smoothness, CPU or memory footprint, and JSON output size or latency.
+
+        Please measure more than once on a quiet machine, and redact command lines before posting. If winpulse crashes, hangs or kills the wrong process, use the bug report form instead.
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Preflight checks
+      options:
+        - label: I reproduced the measurement at least twice and the numbers are consistent.
+          required: true
+        - label: I closed other heavy applications (browsers, builds, games) while measuring, or noted what was running.
+          required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: One or two sentences about what is slow or heavy, and what feels wrong about the numbers.
+      placeholder: "TUI startup takes about 4 s on an 8-core laptop with roughly 450 processes; I expected under 1 s."
+    validations:
+      required: true
+  - type: dropdown
+    id: scenario
+    attributes:
+      label: Scenario
+      description: Which operation is slow or expensive?
+      options:
+        - TUI startup (time to first usable frame)
+        - TUI steady state (refresh rate, input lag, CPU use while idle)
+        - TUI with a large process count
+        - TUI history / rewind buffer memory use
+        - winpulse list (table or JSON)
+        - winpulse tree
+        - winpulse watch --once --json
+        - winpulse history
+        - winpulse kill latency
+        - Build time or binary size
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: winpulse version
+      description: Output of `winpulse --version`, or the commit hash if you built from source.
+      placeholder: "winpulse 0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version and build
+      description: From `winver` or `cmd /c ver`.
+      placeholder: "Windows 11 24H2 (10.0.26100)"
+    validations:
+      required: true
+  - type: textarea
+    id: hardware
+    attributes:
+      label: Hardware
+      description: CPU model and core count, RAM, and storage type (NVMe, SATA SSD, HDD, virtual disk). Mention the hypervisor if this is a virtual machine.
+      placeholder: "Ryzen 7 7840U (8C/16T), 32 GB RAM, NVMe SSD, bare metal"
+    validations:
+      required: true
+  - type: textarea
+    id: workload
+    attributes:
+      label: Workload at measurement time
+      description: Roughly how many processes were running, whether winpulse was elevated, and anything noisy in the background (builds, Docker Desktop, browser tabs, antivirus scans).
+      placeholder: "412 processes, standard user, idle; Docker Desktop running"
+    validations:
+      required: true
+  - type: dropdown
+    id: privilege
+    attributes:
+      label: Privilege level
+      options:
+        - Standard user
+        - Elevated (Administrator)
+    validations:
+      required: true
+  - type: input
+    id: terminal
+    attributes:
+      label: Terminal (TUI only)
+      description: For example Windows Terminal 1.22, conhost, WezTerm or VS Code terminal.
+  - type: textarea
+    id: numbers
+    attributes:
+      label: Measurements
+      description: |
+        Paste the numbers and say how you measured them (Task Manager, `Measure-Command`, performance counters, stopwatch).
+        Useful figures: time to first frame, average and worst refresh latency, winpulse CPU % and working set while idle, JSON parse time and bytes emitted.
+      placeholder: |
+        TUI startup to first frame (stopwatch, 3 runs): 0.4 s / 0.5 s / 0.4 s
+        TUI idle CPU (Task Manager, 60 s window): 14% average
+        winpulse list --json: 1.8 MB, 0.9 s wall time (Measure-Command)
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: How to reproduce
+      description: The exact command or TUI steps you timed, including flags, sample interval, history size or terminal size.
+      value: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: samples
+    attributes:
+      label: Optional raw output or profile
+      description: "Redacted JSON samples, timing logs or profiler summaries. Do not attach a full history file: it can contain secrets from every process on the machine."
+      render: text

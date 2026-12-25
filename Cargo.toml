@@ -1,0 +1,32 @@
+[package]
+name = "winpulse"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.74"
+description = "Windows Task Manager with a rewind buffer — process tree, sparklines, per-process history, and JSON for agents."
+license = "MIT"
+repository = "https://github.com/starforge-dev/winpulse"
+homepage = "https://github.com/starforge-dev/winpulse"
+readme = "README.md"
+keywords = ["windows", "task-manager", "processes", "tui", "monitoring"]
+categories = ["command-line-utilities", "os::windows-apis"]
+
+[[bin]]
+name = "winpulse"
+path = "src/main.rs"
+
+[lib]
+name = "winpulse"
+path = "src/lib.rs"
+
+[dependencies]
+clap = { version = "4.5.23", features = ["derive"] }
+crossterm = "0.28.1"
+ratatui = { version = "0.29.0", default-features = false, features = ["crossterm"] }
+sysinfo = { version = "0.30.13", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true

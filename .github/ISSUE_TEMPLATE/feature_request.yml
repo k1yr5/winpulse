@@ -1,0 +1,77 @@
+name: Feature request
+description: Suggest a new capability or improvement for winpulse.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for sharing an idea. winpulse aims to stay small, fast and safe: a native Windows task manager with a rewind buffer, built for humans in the TUI and for agents over the JSON CLI. The most persuasive requests describe the problem first and the interface second.
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Preflight checks
+      options:
+        - label: I searched the existing issues and this has not been requested yet.
+          required: true
+        - label: This request is about winpulse itself, not a general Windows support question.
+          required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and motivation
+      description: What are you trying to do, and where does winpulse get in the way today? Concrete workflows are more useful than abstract wishes.
+      placeholder: "When I triage a CI machine, I need to find which build step left a compiler process behind, but ..."
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What should winpulse do? If you have a CLI flag, JSON field, keybinding or TUI layout in mind, sketch it here.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Existing flags, other tools or workarounds you tried, and why they are not enough.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Which part of winpulse would this touch?
+      options:
+        - TUI layout and interaction
+        - JSON CLI and scripting
+        - Process tree and process details
+        - Rewind buffer and history
+        - Kill and critical-PID guard
+        - Sampling, performance and memory use
+        - Themes and accessibility
+        - Documentation and extras
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: audience
+    attributes:
+      label: Who benefits most?
+      options:
+        - Human operators using the TUI
+        - Agents and scripts using the JSON CLI
+        - Both
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Mockups, examples from other tools, related issues, or edge cases the design must handle.
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: Contribution
+      options:
+        - label: I would be willing to open a pull request for this (with guidance if needed).
+        - label: I can help test a prototype on my machine.

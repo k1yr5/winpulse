@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="192" viewBox="0 0 720 192" role="img" aria-labelledby="wp-logo-title wp-logo-desc">
+  <title id="wp-logo-title">winpulse</title>
+  <desc id="wp-logo-desc">winpulse logo: a heartbeat pulse inside a rounded tile, with the tagline Task Manager with a rewind button.</desc>
+  <defs>
+    <linearGradient id="lp-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#070C14"/>
+      <stop offset="1" stop-color="#0B1524"/>
+    </linearGradient>
+    <linearGradient id="lp-pulse" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#34F5A4"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+    <linearGradient id="lp-edge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#34F5A4"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+    <filter id="lp-glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="3.2" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <rect x="2" y="2" width="716" height="188" rx="28" fill="url(#lp-bg)" stroke="#1B2C42" stroke-width="2"/>
+
+  <!-- mark tile -->
+  <g transform="translate(28 36)">
+    <rect x="2" y="2" width="116" height="116" rx="28" fill="#0A1626" stroke="url(#lp-edge)" stroke-width="2.5"/>
+    <circle cx="60" cy="60" r="42" fill="none" stroke="#22D3EE" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="10 8"/>
+    <path d="M20 62 H40 L49 36 L62 88 L73 52 L81 62 H102"
+          fill="none" stroke="url(#lp-pulse)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" filter="url(#lp-glow)"/>
+    <circle cx="102" cy="62" r="4.2" fill="#22D3EE"/>
+  </g>
+
+  <!-- wordmark -->
+  <text x="172" y="102" font-family="'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif" font-size="66" font-weight="800" letter-spacing="-2.2">
+    <tspan fill="#F2F8FF">win</tspan><tspan fill="url(#lp-pulse)">pulse</tspan>
+  </text>
+
+  <!-- tagline -->
+  <text x="174" y="144" font-family="'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif" font-size="20" font-weight="500" fill="#9FB3C8" letter-spacing="0.2">Task Manager with a rewind button.</text>
+</svg>

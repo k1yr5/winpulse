@@ -1,0 +1,11 @@
+{
+  "name": "High Contrast",
+  "bg": "#000000",
+  "fg": "#FFFFFF",
+  "accent": "#00E5FF",
+  "cpu": "#66B2FF",
+  "mem": "#00FF7F",
+  "warn": "#FFD500",
+  "crit": "#FF6B6B",
+  "muted": "#C0C0C0"
+}

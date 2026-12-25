@@ -1,0 +1,11 @@
+{
+  "name": "Nord",
+  "bg": "#2E3440",
+  "fg": "#ECEFF4",
+  "accent": "#88C0D0",
+  "cpu": "#81A1C1",
+  "mem": "#A3BE8C",
+  "warn": "#EBCB8B",
+  "crit": "#BF616A",
+  "muted": "#7B88A1"
+}

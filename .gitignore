@@ -1,0 +1,14 @@
+# Build output
+/target/
+**/*.rs.bk
+*.pdb
+
+# Local runtime state
+history.jsonl
+*.tmp
+
+# Editors and OS cruft
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

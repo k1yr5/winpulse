@@ -1,0 +1,11 @@
+{
+  "name": "Midnight",
+  "bg": "#0B1020",
+  "fg": "#DCE3F0",
+  "accent": "#5CC8FF",
+  "cpu": "#7AA2F7",
+  "mem": "#9ECE6A",
+  "warn": "#E0AF68",
+  "crit": "#F7768E",
+  "muted": "#7A88A6"
+}
