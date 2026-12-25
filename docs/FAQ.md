@@ -126,9 +126,10 @@ opens a confirmation dialog; in the CLI, `winpulse kill` executes right away.
 
 ## 5. What are the TUI keybindings?
 
-Run `winpulse` (or `winpulse tui`) with no subcommand. The footer always shows
-the keys for the current mode, and the implemented keymap in `src/tui.rs` is
-the source of truth.
+Run `winpulse` — with no command at all it opens the TUI — or `winpulse tui`.
+The footer shows the Normal-mode keys (or the live search prompt in search
+mode), the kill popup lists its own choices, and the implemented keymap in
+`src/tui.rs` is the source of truth.
 
 | Mode | Key | Action |
 | --- | --- | --- |
@@ -194,7 +195,7 @@ Used inside `list`, `top` and nested `tree` nodes. Field order is stable.
   "exe": "C:\\Program Files\\nodejs\\node.exe",
   "cmdline": ["node.exe", "dist\\server.js"],
   "status": "Run",
-  "cpu_percent": 412.5,
+  "cpu_percent": 392.4,
   "memory_bytes": 734003200,
   "start_time": 1798179600,
   "user": "k1yr5"
@@ -234,18 +235,24 @@ decimals, and 100% = one logical core (so it can exceed 100).
 Example — `winpulse list --filter node --sort cpu --limit 2 --json`:
 
 ```json
-{"ts":1798180800,"sort":"cpu","filter":"node","limit":2,"total_processes":347,"matched":4,"count":2,"system":{"cpu_percent":87.4,"mem_used_bytes":21474836480,"mem_total_bytes":34359738368,"mem_percent":62.5,"process_count":347,"uptime_seconds":18240},"processes":[{"pid":48212,"ppid":21344,"name":"node.exe","exe":"C:\\Program Files\\nodejs\\node.exe","cmdline":["node.exe","dist\\server.js"],"status":"Run","cpu_percent":412.5,"memory_bytes":734003200,"start_time":1798179600,"user":"k1yr5"}]}
+{"ts":1798180800,"sort":"cpu","filter":"node","limit":2,"total_processes":347,"matched":5,"count":2,"system":{"cpu_percent":87.4,"mem_used_bytes":21474836480,"mem_total_bytes":34359738368,"mem_percent":62.5,"process_count":347,"uptime_seconds":18240},"processes":[{"pid":48212,"ppid":21344,"name":"node.exe","exe":"C:\\Program Files\\nodejs\\node.exe","cmdline":["node.exe","dist\\server.js"],"status":"Run","cpu_percent":392.4,"memory_bytes":734003200,"start_time":1798179600,"user":"k1yr5"},{"pid":48604,"ppid":48212,"name":"node.exe","exe":"C:\\Program Files\\nodejs\\node.exe","cmdline":["node.exe","dist\\worker.js","--shard","0"],"status":"Run","cpu_percent":104.8,"memory_bytes":191365120,"start_time":1798180200,"user":"k1yr5"}]}
 ```
+
+(`matched` is 5 because the filter also matches executable paths — `esbuild.exe`
+lives under `node_modules`; `limit` then keeps the top two by CPU.)
 
 ### Errors and exit codes
 
 - Success: exit code `0`.
 - Command failure (refused kill, OS denied kill, PID not found, no history,
-  empty `summary` window): exit code `1`. With `--json`, an error document is
-  still printed to stdout with an `"error"` string and any command-specific
+  empty `summary` window): exit code `1`. With `--json`, stdout still carries
+  a JSON document on failure. Refusals, missing PIDs, missing history and empty
+  windows produce an object with an `"error"` string plus command-specific
   fields (for example `"ok":false,"refused":true,"results":[]` for a refused
-  kill, or `"samples":[]` for missing history). Without `--json`, errors go to
-  stderr prefixed `winpulse:`.
+  kill, or `"samples":[]` for missing history). When Windows denies a
+  termination, the result object comes back with `"ok":false`, per-PID
+  `error` strings in `results[]`, and no top-level `"error"` key.
+- Without `--json`, errors go to stderr prefixed `winpulse:`.
 - Bad arguments: clap prints usage to stderr and exits `2`.
 - There is no separate `schema_version` field in v0.1.0; the schema ships with
   the binary. Fields are additive, and `--version` identifies the build.
@@ -265,7 +272,7 @@ before or after the subcommand: `winpulse --state-dir D:\wp watch` or
 **Format:** JSON Lines, one compact object per sample:
 
 ```json
-{"ts":1798180800,"cpu_percent":87.4,"mem_used_bytes":21474836480,"mem_total_bytes":34359738368,"process_count":347,"tracked":[{"pid":48212,"name":"node.exe","cpu_percent":412.5,"memory_bytes":734003200}]}
+{"ts":1798180800,"cpu_percent":87.4,"mem_used_bytes":21474836480,"mem_total_bytes":34359738368,"process_count":347,"tracked":[{"pid":48212,"name":"node.exe","cpu_percent":392.4,"memory_bytes":734003200}]}
 ```
 
 Tracked entries contain only `pid`, `name`, `cpu_percent` and
@@ -338,10 +345,11 @@ does so you can reason about it and measure it yourself:
 - **One-shot commands** (`list`, `tree`, `kill`, `top`, first tick of `watch`,
   TUI's first snapshot) wait **200 ms** before sampling so CPU percentages are
   a real delta rather than zero.
-- **Tuning knobs:** `--interval 2` or `--interval 5` halves or fifths the
-  polling rate; `--keep 300` shrinks both the in-memory ring and the per-tick
-  file rewrite; `--no-record` removes disk writes entirely; `--filter` and
-  lower `--limit` only affect rendering/JSON size, not collection.
+- **Tuning knobs** (flags on the subcommand, not global): `winpulse watch
+  --interval 2 --keep 300` polls half as often and keeps a smaller ring;
+  `winpulse --no-record` (TUI) and `winpulse top --no-record` remove disk
+  writes; `--filter` and a lower `--limit` only affect rendering and JSON size,
+  not collection.
 
 If winpulse itself shows up high in your own process list, that is useful
 feedback: open a performance report (`.github/ISSUE_TEMPLATE/perf_report.yml`)

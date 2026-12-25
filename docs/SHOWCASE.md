@@ -1,9 +1,9 @@
 # winpulse — Showcase: five real workflows
 
-Five things people actually do with winpulse, end to end: two from the live
-TUI, three from the CLI (with the TUI shortcuts where they help). Every command
-and flag below matches winpulse 0.1.0 (`winpulse --help`, `src/cli.rs`); the
-names, PIDs, timestamps and numbers in the outputs are **examples** — yours
+Five things people actually do with winpulse, end to end. Each workflow shows
+the live TUI path where one exists, then the CLI equivalent for scripts. Every
+command and flag below matches winpulse 0.1.0 (`winpulse --help`, `src/cli.rs`);
+the names, PIDs, timestamps and numbers in the outputs are **examples** — yours
 will differ.
 
 **Before you start**
@@ -259,9 +259,9 @@ compare `start_time` with the value you saw a minute ago).
    refuses (elevated or protected target), the footer shows the error in red
    and the process stays in the list.
 
-`y` kills only the selected process; `n`, `Esc` or any other key cancels.
-There is no `--force` key in the TUI. Tree kills never touch the parent
-(`21344`) or its other child (`esbuild.exe`).
+`y` kills only the selected process; `n`, `N` or `Esc` cancels, and any other
+key is ignored inside the dialog. There is no `--force` key in the TUI. Tree
+kills never touch the parent (`21344`) or its other child (`esbuild.exe`).
 
 ### Step 2b — From the CLI
 
@@ -294,6 +294,12 @@ Exit code is `0`. For scripts, add `--json`:
   `killed 2 of 3 process(es)`, and the exit code is `1`.
 - **Protected descendant**: one protected node anywhere in the subtree refuses
   the whole tree kill before any process is terminated — no half-killed trees.
+  Real captured example: `winpulse kill 4 --tree --json` was refused because a
+  descendant (PID 148, `Registry`) is protected, so nothing was killed:
+
+  ```json
+  {"error":"refusing to kill PID 148: 'Registry' is on winpulse's system-critical process list; pass --force to override","ok":false,"requested_pid":4,"tree":true,"force":false,"refused":true,"results":[]}
+  ```
 - **`--force`** bypasses the critical list and the self-check. Windows can
   still deny the kill, and a forced kill of a system process can crash the
   machine. Do not use it from automation; treat a refusal as "you are probably
@@ -389,9 +395,11 @@ Why it is written this way:
 
 - **Exit codes are part of the contract.** `0` = success, `1` = the command
   ran but failed (refused kill, OS denied kill, PID missing, no history, empty
-  summary window), `2` = bad arguments from clap. On failure with `--json`, an
-  `"error"` document is still printed to stdout, so parse stdout rather than
-  assuming it is empty.
+  summary window), `2` = bad arguments from clap. With `--json`, stdout still
+  carries a JSON document on failure: an `"error"` object for refusals, missing
+  PIDs, missing history and empty windows, or the normal result object with
+  `"ok": false` and per-PID `error` entries when Windows denied a termination.
+  Parse stdout rather than assuming it is empty.
 - **Use `list --json` for the process table, not `watch --once --json`.** The
   latter emits a *history sample* (`ts`, `cpu_percent`, `mem_*`,
   `process_count`, `tracked[]`) — smaller and command-line-free, ideal for
@@ -400,12 +408,11 @@ Why it is written this way:
   `top` is how a one-shot agent tick also feeds the rewind buffer.
 - **Never pass `--force` from an agent.** Let the guard refuse; verify PID,
   name and command line yourself and only kill what matches your policy.
-- **Mind secrets.** `list --json`, `top --json`, `tree --json` and
-  `watch --once --json` include `cmdline`, which often carries tokens,
-  passwords and connection strings. Redact before sending output to a remote
-  model or pasting into an issue. If you only need trend data, prefer
-  `history --json` and `summary --json` — the persisted history never contains
-  command lines.
+- **Mind secrets.** `list --json`, `top --json` and `tree --json` include
+  `cmdline`, which often carries tokens, passwords and connection strings.
+  Redact before sending output to a remote model or pasting into an issue.
+  History samples are safer: `watch --json`, `watch --once --json`,
+  `history --json` and `summary --json` never contain command lines.
 
 A compact `jq` one-liner for machines that have it:
 
@@ -454,9 +461,9 @@ problem the rewind buffer exists for.
   it to the ring. Without `--pid` it automatically tracks the top 10 processes
   by CPU **plus** the top 5 by memory on every tick, so whichever process
   spiked will usually be in the recorded `tracked[]` list.
-- **`winpulse watch --once`** records exactly one sample and exits; **`winpulse top`**
-  does the same after printing a table. **`winpulse --no-record`** (TUI) and
-  **`winpulse top --no-record`** skip recording.
+- **`winpulse watch --once`** records exactly one sample and exits. **`winpulse top`**
+  prints a table and also records one auto-tracked sample; pass `--no-record`
+  to `winpulse` / `winpulse tui` or `winpulse top` to skip recording.
 - **The TUI** records one sample per refresh for the **currently selected
   process** (so select the suspect while you watch it). Its header shows
   `rewind 12/720` — the ring usage — and the Process pane shows that PID's
@@ -604,9 +611,10 @@ adds the stats.
   step-back keys; the header counter and the Process pane's 60-sample
   sparklines show the ring at work, and the CLI (`history`, `summary`) is how
   you query recorded samples.
-- **Longer memory:** `winpulse --keep 3600 watch` (or `--keep 3600` on `top`)
-  keeps an hour at 1 s. The file is rewritten atomically each tick and never
-  exceeds `--keep` samples.
+- **Longer memory:** `winpulse watch --keep 3600` (or `winpulse top --keep 3600`)
+  keeps an hour at 1 s. `--keep` belongs to the `tui`, `watch` and `top`
+  subcommands, so put it after the subcommand. The file is rewritten atomically
+  each tick and never exceeds `--keep` samples.
 - **More rewind examples:** `extras/agent-recipes.md` Recipe 6 queries system
   and per-process history from scripts, `examples/rewind-report.py` turns a
   few `watch --once` samples into a Markdown report, and

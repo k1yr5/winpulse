@@ -9,10 +9,10 @@ spike happen and vanish → rewind the last 60 seconds and catch it.*
 
 | File | Use | Spec |
 | --- | --- | --- |
-| `winpulse-demo-45s.mp4` | Launch posts, README video link, Show HN follow-up | 1920×1080, H.264, 60 fps, AAC 128 kbps, 45.0 s |
-| `winpulse-demo-12s.gif` | README hero, social posts | 960×540, 12 fps, ≤ 8 MB, first 12 s only |
-| `winpulse-demo-poster.png` | Video thumbnail, Open Graph image | 1280×640, exported from `assets/social-preview.svg` |
-| `winpulse-demo-45s.srt` | Captions / accessibility | English, timing matches the table below |
+| `winpulse-demo-45s.mp4` | Master video: README video link, Show HN follow-up, YouTube/X native upload | 1920×1080, H.264, 60 fps, AAC 128 kbps, 45.0 s |
+| `winpulse-demo-20s.gif` | README hero, X thread, Reddit posts (the launch kit asks for a 15–25 s GIF) | 20.0 s cut from the master, 960×540, 12 fps, ≤ 8 MB; cut list in §5 |
+| `winpulse-demo-poster.png` | Video thumbnail and the GitHub social preview PNG the launch kit asks for | 1280×640, exported from `assets/social-preview.svg` |
+| `winpulse-demo-45s.srt` | Captions / accessibility for the 45 s master | English, timing matches the table below |
 
 **The one-line concept:** you see a CPU spike, the processes that caused it
 have already exited, and winpulse still shows you exactly what happened.
@@ -83,8 +83,10 @@ Enter at 0:03.
 - Confirm `winpulse --state-dir .\demo-state summary --since 60s` shows a CPU
   peak above 70% and `node.exe` rows in `TOP TRACKED PROCESSES`.
 - In the TUI tree view, note how many `↓` presses reach the **parent**
-  `node.exe` (the one whose Process pane shows `Cmd  node.exe .\demo-hang.js 300`
-  and **not** `--worker`). It is usually the fourth or fifth row.
+  `node.exe`: select rows and watch the Process pane until `CMD` reads
+  `node.exe .\demo-hang.js 300` and **not** `--worker`. It is usually the
+  fourth or fifth row, but it depends on the ancestor chain, so count it in
+  rehearsal.
 - Clear PowerShell history noise with `Clear-Host` before the take. Keep the
   commands in PSReadLine history (press `↑`) so you type them cleanly.
 - If you overshoot 0:34, the spike job is done and `summary --since 60s` at
@@ -101,7 +103,7 @@ Times are approximate; cut on action, not on the clock. "VO" is voiceover,
 | --- | --- | --- | --- |
 | **0:00–0:03** | Terminal at the prompt with `winpulse --state-dir .\demo-state` typed, cursor blinking. Brand title card fades in over the top. | Logo + **winpulse** + "Task Manager with a rewind button." | "Task Manager with a rewind button." |
 | **0:03–0:06** | Press `Enter`. The TUI paints a fully populated table on the first frame: top rows are red `node.exe` processes at 90–100% CPU, header CPU is high with a climbing sparkline. Hold 1 s. | `native Rust · Windows 11` | "This is winpulse: a native Rust process explorer for Windows 11." |
-| **0:06–0:10** | Type `/demo-hang`, press `Enter` (filter applies live). Press `t` for tree view. Press `↓` to select the parent `node.exe` (Process pane shows `Cmd  node.exe .\demo-hang.js 300`). | `search-as-you-type · tree view · 60-sample sparklines` | "Filter as you type. Flip to a real process tree." |
+| **0:06–0:10** | Type `/demo-hang`, press `Enter` (filter applies live). Press `t` for tree view. Press `↓` until the Process pane's `CMD` section reads `node.exe .\demo-hang.js 300` (the parent, not a `--worker`). | `search-as-you-type · tree view · 60-sample sparklines` | "Filter as you type. Flip to a real process tree." |
 | **0:10–0:14** | Hold on the Process pane (slow push-in in the edit): PID and parent, memory as % of RAM, start time, the REWIND CPU/MEM sparklines, executable path, command line. | `Process pane: PID, parent, cmdline, REWIND sparklines` | "Select a process to see its command line and its last sixty samples of CPU and memory." |
 | **0:14–0:16** | Press `k`. The yellow double-border popup appears: `Kill PID …?` with `[y] kill process  [t] kill process tree  [Esc] cancel`. Hold so viewers can read it. | `k → confirm` | "Kill one process…" |
 | **0:16–0:19** | Press `t`. The rows vanish. The footer shows the green status: `Killed PID … (node.exe) and N descendant(s)`. | `tree kill: leaves first, root last` · `critical PIDs refused before anything dies` | "…or end the whole subtree, leaves first, root last. Critical system processes are refused before anything is killed." |
@@ -110,7 +112,7 @@ Times are approximate; cut on action, not on the clock. "VO" is voiceover,
 | **0:26–0:32** | Hold on the climb for 3–4 s. If the sparkline is short, let it run to 0:32. Press `Ctrl+C` at **0:32** (the spike's processes exit on their own by ~0:34). | `the processes are about to exit by themselves` | "By the time you look, they can already be gone." |
 | **0:32–0:36** | At the prompt, run `winpulse --state-dir .\demo-state summary --since 60s` → `Enter`. The report shows `CPU avg … min … peak 9x% last …`, the two sparklines, and `TOP TRACKED PROCESSES BY AVG CPU` with the `node.exe` workers at the top. Slow push-in on the peak and the table. | `rewind: the last 60 seconds` | "Rewind. Peak CPU in the last sixty seconds, and the processes that did it." |
 | **0:36–0:40** | Run `winpulse --state-dir .\demo-state history --last 15` → `Enter`. The table shows the flat seconds, the spike bump, and the fall — with the `CPU` and `MEM` sparklines on top. | `history.jsonl · no command lines stored` | "Every second lives in a small local ring buffer — no command lines, no secrets." |
-| **0:40–0:45** | Cut to the end card (dimmed terminal behind it): `assets/banner.svg` (or its mark + wordmark), tagline, three feature chips and the repo URL. | **winpulse** — "Task Manager with a rewind button." · `process tree · sparklines · rewind buffer · --json for agents` · `github.com/starforge-dev/winpulse` · `MIT` | "winpulse. Task Manager with a rewind button." |
+| **0:40–0:45** | Cut to the end card (dimmed terminal behind it): `assets/banner.svg` (or its mark + wordmark), tagline, feature chips and the repo URL. | **winpulse** — "Task Manager with a rewind button." · `process tree · sparklines · rewind buffer · --json for agents` · `github.com/starforge-dev/winpulse` · `MIT` | "winpulse. Task Manager with a rewind button." |
 
 **Full voiceover script (114 words; about 42 seconds at 165 words per minute):**
 
@@ -161,11 +163,12 @@ drift does not matter.
 - **Red rows:** CPU at or above 50% is red, at or above 10% is yellow. Make
   sure the pre-roll burners are the only heavy load so the top rows are red.
 - **The tree:** in the filtered tree the `demo-hang` processes sit under the
-  chain of ancestors that launched them (`… → explorer.exe → WindowsTerminal.exe
-  → pwsh.exe → node.exe → workers`), because a filtered tree keeps the
-  ancestors needed to show the real hierarchy. That is the real forest, not a
-  bug. The two `--worker` cmdlines are the children; the parent without
-  `--worker` is the row to select for the tree kill.
+  chain of ancestors that launched them (for example
+  `… → explorer.exe → WindowsTerminal.exe → pwsh.exe → node.exe → workers`),
+  because a filtered tree keeps the ancestors needed to show the real
+  hierarchy. That is the real forest, not a bug. The `--worker` children are
+  the hot red rows; the parent without `--worker` is the row to select for the
+  tree kill. There can be more than two workers, depending on core count.
 - **The confirmation popup:** pause for two full seconds before pressing `t`.
   It is the only destructive moment in the video and viewers should read the
   choices.
@@ -203,9 +206,21 @@ drift does not matter.
   card. Use a track you have the right to publish.
 - **Captions:** burn in the VO lines (two lines max, 32–40 px), plus small
   mono labels for each command as it is typed. Export a matching `.srt`.
-- **The GIF (first 12 s):** crop to the TUI with the `/demo-hang` filter and
-  tree view; 960×540, 12 fps, two-pass palette, loop forever, ≤ 8 MB. Put the
-  tagline on the first and last frames.
+- **The 20-second GIF (cut from the 45 s master, for the README, X thread and
+  Reddit posts):** 960×540, 12 fps, two-pass palette, loop forever, ≤ 8 MB.
+  Use these source ranges so the story stays intact:
+
+  | GIF time | Source (master) | What it shows |
+  | --- | --- | --- |
+  | 0:00–0:02 | 0:03–0:06 | TUI first frame, hot red `node.exe` rows, climbing header sparkline; tagline overlay "Task Manager with a rewind button." |
+  | 0:02–0:06 | 0:06–0:11 | `/demo-hang` typed, `t` tree view, `↓` to the parent, Process pane visible |
+  | 0:06–0:09 | 0:10–0:13 | Push-in on the Process pane: PID, parent, cmdline, REWIND sparklines |
+  | 0:09–0:13 | 0:14–0:19 | `k` → popup (hold ~1.5 s) → `t` → green "Killed PID … and N descendant(s)" status |
+  | 0:13–0:17 | 0:32–0:36 | `summary --since 60s` output: peak CPU and top tracked `node.exe` rows; overlay "rewind: the last 60 seconds" |
+  | 0:17–0:20 | 0:36–0:40 + end card | `history --last 15` sparkline bump, then the wordmark + tagline + repo URL overlay |
+
+  If the GIF is over 8 MB, drop it to 800×450 or trim the push-in beat — never
+  cut the kill popup or the summary peak.
 
 ---
 
@@ -216,8 +231,9 @@ drift does not matter.
 - [ ] No notifications, personal paths, tokens or unintended process
       command lines visible in any frame (pause on frame 0:10 and check the
       Process pane; the demo command lines contain only `demo-hang.js`).
-- [ ] `winpulse-demo-12s.gif` ≤ 8 MB; poster PNG exported from
-      `assets/social-preview.svg`.
+- [ ] `winpulse-demo-20s.gif` ≤ 8 MB; `winpulse-demo-poster.png` exported at
+      1280×640 from `assets/social-preview.svg` for the video thumbnail and
+      GitHub social preview.
 - [ ] `.srt` uploaded; captions also burned in.
 - [ ] Alt text written for the GIF and poster: "winpulse TUI showing the
       process tree, red hot node.exe workers, a kill-tree confirmation, and a
@@ -277,8 +293,9 @@ Notes:
 - On a 4-core laptop it starts 1 parent + 3 workers (about 75% total CPU);
   on a 16-thread desktop, 1 parent + 15 workers (about 94%).
 - Workers inherit the parent's command line pattern `demo-hang.js --worker`,
-  so `/demo-hang`, `--filter demo-hang` and `--filter --worker` all find them.
+  so `/demo-hang` in the TUI, `--filter demo-hang` and `--filter worker` all
+  find them.
 - The pre-roll instance runs with `300` seconds so it is alive for the TUI
-  segment; the tree kill ends it at 0:18. The timed spike runs with `10`
+  segment; the tree kill ends it around 0:18. The timed spike runs with `10`
   seconds and exits on its own around 0:34 — which is the point of the rewind
   beat.

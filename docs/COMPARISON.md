@@ -67,11 +67,11 @@ snapshot date; check that project's documentation before relying on it.
 | --- | --- | --- | --- | --- | --- | --- |
 | Process tree | ✅ flat + tree views, `winpulse tree`, orphan/cycle safe | ◐ expandable app groups, not a full parent-PID forest | ✅ Apps, Tree, List and Distribution views | — (parent PID is collected; a tree view is not documented in what we reviewed) | ✅ canonical parent-child tree | ◐ varies: htop and bottom have tree mode; btop's list is flat by default |
 | Per-process CPU and memory | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Inline per-process sparklines | ✅ header and detail | ❌ (system graphs only) | ✅ GPU-drawn charts | ❌ (system-level performance graphs) | ❌ (graphs in System Information window) | ◐ system graphs (btop, bottom); htop shows meters |
+| Inline sparklines | ✅ header (system CPU/mem) + detail pane (selected process) | ❌ (system graphs only) | ✅ GPU-drawn charts | ❌ (system-level performance graphs) | ❌ (graphs in System Information window) | ◐ system graphs (btop, bottom); htop shows meters |
 | Rewind: what was busy N seconds ago | ✅ ring buffer, default 720 samples (~12 min at 1 s), queryable offline | ❌ (Performance graphs show the last 60 s at system level, with no per-process look-back) | ✅ 30 days retained by default; click any moment to see busiest processes | ❌ (no rewind buffer; 60-sample system graphs) | ❌ live only | ❌ live, in-memory graphs only |
 | Search / filter | ✅ `/` in TUI, `--filter` on CLI | ✅ filter box | ✅ | ✅ search box | ✅ find process/handle/DLL | ✅ (htop F3/F4, btop, bottom) |
 | Kill one process | ✅ TUI `k` + confirm, `winpulse kill <pid>` | ✅ End task / End process | ✅ | ✅ | ✅ | ✅ |
-| Kill whole subtree | ✅ `K` in TUI, `winpulse kill <pid> --tree` (leaves first) | ◐ End task ends an app group, not an arbitrary forest subtree | ✅ end process tree; multi-select end | — (priority/affinity/suspend are documented; tree kill not confirmed) | ✅ Kill Process Tree | ❌ (htop kills one PID; btop kills one selection) |
+| Kill whole subtree | ✅ `k` then `t` in TUI; `winpulse kill <pid> --tree` (leaves first) | ◐ End task ends an app group, not an arbitrary forest subtree | ✅ end process tree; multi-select end | — (priority/affinity/suspend are documented; tree kill not confirmed) | ✅ Kill Process Tree | ❌ (htop kills one PID; btop kills one selection) |
 | Built-in critical-process guard | ✅ PID 0/4, 15 critical names, self-protection, checked on every tree node before anything is killed | ◐ Windows refuses protected processes ("Access denied"); no documented guard list | ◐ Windows-enforced; no critical-list guard documented in our review | ◐ Windows-enforced | ◐ Windows-enforced; warns for some system processes | ◐ OS-enforced |
 | Priority, affinity, suspend/resume | ❌ | ◐ priority and efficiency mode | ✅ priority, efficiency mode, rules, core selection | ✅ priority, affinity, suspend | ✅ priority, suspend/resume, kill, threads | ✅ (htop/bottom renice; suspend varies) |
 | Multi-select actions | ❌ one target per kill | ◐ End task on app group | ✅ | — | ◐ (multiple windows / some actions) | ◐ (varies) |
@@ -126,7 +126,9 @@ snapshot date; check that project's documentation before relying on it.
    context menus and a mouse. winpulse is a keyboard-driven TUI plus text
    commands.
 4. **No built-in MCP server.** Argus exposes its data to AI clients over MCP
-   out of the box; with winpulse your agent calls the CLI and parses JSON.
+   once you turn it on in Settings (read-only, and the GUI has to be running);
+   with winpulse your agent calls the CLI and parses JSON, with no server
+   process to keep alive.
 5. **Not bundled with Windows.** Task Manager is already on every machine and
    starts with Ctrl+Shift+Esc. winpulse is a binary you have to download or
    build.
