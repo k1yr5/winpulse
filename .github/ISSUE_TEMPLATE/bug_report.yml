@@ -8,7 +8,7 @@ body:
       value: |
         Thanks for helping make winpulse better. A reproducible report is the fastest route to a fix, so please fill in as much as you can.
 
-        **Do not paste secrets.** Command lines, process snapshots and history files can contain API keys, tokens, passwords and internal hostnames. Redact them before posting. For security problems, stop here and follow [SECURITY.md](https://github.com/starforge-dev/winpulse/blob/main/SECURITY.md) instead of opening a public issue.
+        **Do not paste secrets.** Command lines, process snapshots and history files can contain API keys, tokens, passwords and internal hostnames. Redact them before posting. For security problems, stop here and follow [SECURITY.md](https://github.com/k1yr5/winpulse/blob/main/SECURITY.md) instead of opening a public issue.
   - type: checkboxes
     id: preflight
     attributes:

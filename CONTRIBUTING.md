@@ -11,7 +11,7 @@ By participating you agree to the [Code of Conduct](CODE_OF_CONDUCT.md). For sec
 - No admin rights, no service, no network access, and no telemetry are needed for development.
 
 ```powershell
-git clone https://github.com/starforge-dev/winpulse.git
+git clone https://github.com/k1yr5/winpulse.git
 cd winpulse
 cargo fmt --all -- --check
 cargo clippy --all-targets -- -D warnings

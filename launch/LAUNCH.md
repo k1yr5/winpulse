@@ -24,7 +24,7 @@ Everything needed to launch **winpulse 0.1.0** — *Windows Task Manager with a 
 | FAQ | `docs/FAQ.md` |
 | Full comparison | `docs/COMPARISON.md` |
 | Agent recipes | `extras/agent-recipes.md` |
-| Repo | `https://github.com/starforge-dev/winpulse` |
+| Repo | `https://github.com/k1yr5/winpulse` |
 
 Before launch: confirm CI is green on `main`, tag `v0.1.0`, replace the README package-manager hints with real Scoop/WinGet commands only if the manifests are merged, export `assets/social-preview.svg` to a 1280×640 PNG for the GitHub social preview, and record a 15–25 s terminal GIF following `docs/DEMO_SCRIPT.md`. Use the GIF in the X thread and as an image in the Reddit posts where allowed; keep the text capture in the README so nothing depends on an image CDN.
 
@@ -58,7 +58,7 @@ Only one Show HN per day across the crew; stagger with sibling launches. Reply t
 
 **Title:** Show HN: WinPulse – Task Manager with a rewind buffer
 
-**URL:** `https://github.com/starforge-dev/winpulse`
+**URL:** `https://github.com/k1yr5/winpulse`
 
 **Body (also post as the first comment if HN strips text):**
 
@@ -77,7 +77,7 @@ Only one Show HN per day across the crew; stagger with sibling launches. Reply t
 >
 > Trade-offs I'm explicit about: history is a bounded 720-sample ring, not a 30-day database like Argus; auto-tracking only keeps the top 10 CPU + top 5 memory processes unless you pass `--pid`; per-process CPU follows sysinfo's convention where 100% = one logical core (so values can exceed 100%); there is no GPU/disk/network/handle data and no GUI. It complements Task Manager/Process Explorer; it doesn't replace them. On non-Windows it compiles and tests run, but Windows 11 is the target.
 >
-> I'd especially value feedback on the JSON schema for agents, the history file format/tracking heuristics, and whether the default ring size/interval makes sense. Install today is `cargo install --git https://github.com/starforge-dev/winpulse` (Scoop/WinGet manifests are on the roadmap). MIT licensed. Thanks for looking!
+> I'd especially value feedback on the JSON schema for agents, the history file format/tracking heuristics, and whether the default ring size/interval makes sense. Install today is `cargo install --git https://github.com/k1yr5/winpulse` (Scoop/WinGet manifests are on the roadmap). MIT licensed. Thanks for looking!
 
 **Founder first comment (post immediately after submitting):**
 
@@ -101,7 +101,7 @@ Attach the 15–25 s TUI GIF to post 1. Keep each post under 280 characters.
 5. Built for agents too: every non-TUI command has `--json`. `winpulse list --json`, `tree --json`, `watch --once --json`, `summary --json`, `kill --json`. Stable fields, JSON errors, exit code 1 on refusal. Point your coding agent at it and ask "what was busy 40s ago?"
 6. Killing is guarded: PID 0 and 4, 15 critical Windows names, and winpulse itself are refused unless `--force`. Tree kills check every node before touching anything, then kill leaves first. The TUI's confirm popup has no force key.
 7. Rust, 4 direct crates (sysinfo, ratatui, crossterm, clap). JSON parser/serializer and date math hand-rolled — no serde/tokio/chrono. Pure data layer with 147 tests covering cycles, orphans, tiebreakers, ring eviction, JSON round-trips, and guards. CI on Windows + Ubuntu.
-8. Trade-offs: 720-sample default ring, top 10 CPU + top 5 memory tracked by default, no GPU/disk/network/handles, no GUI, no built-in MCP. Argus does 30-day history with a GUI; Task Manager is already installed. winpulse is the small terminal-first, agent-friendly option. MIT. Code + docs: https://github.com/starforge-dev/winpulse — feedback welcome!
+8. Trade-offs: 720-sample default ring, top 10 CPU + top 5 memory tracked by default, no GPU/disk/network/handles, no GUI, no built-in MCP. Argus does 30-day history with a GUI; Task Manager is already installed. winpulse is the small terminal-first, agent-friendly option. MIT. Code + docs: https://github.com/k1yr5/winpulse — feedback welcome!
 
 **Follow-up quote-tweet (day 2, only if there are useful questions):** pick one real question (for example, "Why can per-process CPU exceed 100%?") and answer with a short capture/snippet. Do not quote-tweet your own announcement without new information.
 
@@ -111,7 +111,7 @@ Attach the 15–25 s TUI GIF to post 1. Keep each post under 280 characters.
 
 **Body:**
 
-> Hi r/rust — I'm the author of winpulse, a native Windows 11 task manager with a persisted rewind buffer. It's MIT licensed and the source is here: https://github.com/starforge-dev/winpulse
+> Hi r/rust — I'm the author of winpulse, a native Windows 11 task manager with a persisted rewind buffer. It's MIT licensed and the source is here: https://github.com/k1yr5/winpulse
 >
 > **What it does:** a ratatui TUI (process tree, `/` search, sort keys, detail pane, 60-sample header sparklines, confirm-kill) plus non-TUI commands (`list`, `tree`, `kill`, `watch`, `history`, `summary`, `top`) that all support `--json`. While `watch`/TUI/`top` run, samples go into a bounded ring (`%LOCALAPPDATA%\winpulse\history.jsonl`, 720 samples by default). `history`/`summary` read it back later.
 >
@@ -124,7 +124,7 @@ Attach the 15–25 s TUI GIF to post 1. Keep each post under 280 characters.
 > - **Safety module:** PID 0/4 + 15 critical names + self-PID guard, all checked for every node before a tree kill starts; process termination itself is leaf-first.
 > - **Tests/CI:** 147 tests (134 unit + 13 binary-level integration), `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --all-targets`, release build on windows-latest and ubuntu-latest. TUI layout is regression-tested with ratatui's `TestBackend`.
 >
-> Release binary is ~1.7 MiB stripped on my Windows 11 x64 machine. Install: `cargo install --git https://github.com/starforge-dev/winpulse` (Scoop/WinGet manifests not merged yet).
+> Release binary is ~1.7 MiB stripped on my Windows 11 x64 machine. Install: `cargo install --git https://github.com/k1yr5/winpulse` (Scoop/WinGet manifests not merged yet).
 >
 > **Things I'd like feedback on:** (1) is the JSON schema sensible for tooling/agents, or are fields missing/renamed badly? (2) would you design the history ring differently (compaction, locking, instance identity)? (3) any Rust API/ergonomics issues if you'd use the data-layer modules as a library? I'm also happy to hear where the comparison in docs/COMPARISON.md is unfair — including where winpulse loses to Argus/Task Manager/Process Explorer.
 >
@@ -154,7 +154,7 @@ Attach the 15–25 s TUI GIF to post 1. Keep each post under 280 characters.
 >
 > **Honest limitations:** it's terminal-only, tracks only the top 10 CPU + top 5 memory processes automatically (pin more with `--pid`), the default history is a 720-sample ring (not days of logging), and there's no GPU/disk/network/handle view. Windows 11 is the target; no admin required. Task Manager and Process Explorer still do plenty winpulse doesn't.
 >
-> **Install right now:** `cargo install --git https://github.com/starforge-dev/winpulse` (Rust toolchain required; Scoop/WinGet manifests are on the roadmap). MIT licensed, source + docs: https://github.com/starforge-dev/winpulse
+> **Install right now:** `cargo install --git https://github.com/k1yr5/winpulse` (Rust toolchain required; Scoop/WinGet manifests are on the roadmap). MIT licensed, source + docs: https://github.com/k1yr5/winpulse
 >
 > Demo GIF shows `winpulse` → tree → `/chrome` → kill confirm → `winpulse history --last 60` → `winpulse summary --since 5m`. I'd love feedback on defaults (1 s interval, 720 samples, top 10 CPU + top 5 memory tracking) — what would you want it to remember? I'm the author; happy to answer questions.
 
@@ -166,7 +166,7 @@ Attach the 15–25 s TUI GIF to post 1. Keep each post under 280 characters.
 
 **Body:**
 
-> I made a CLI/TUI task manager for Windows 11 called **winpulse**. It's a single ~1.7 MiB Rust binary, MIT licensed: https://github.com/starforge-dev/winpulse
+> I made a CLI/TUI task manager for Windows 11 called **winpulse**. It's a single ~1.7 MiB Rust binary, MIT licensed: https://github.com/k1yr5/winpulse
 >
 > The idea: Task Manager is fine live, but it forgets what happened. winpulse adds a rewind buffer.
 >
@@ -191,9 +191,9 @@ Attach the 15–25 s TUI GIF to post 1. Keep each post under 280 characters.
 > - TUI keys: `c/m/p/n` sort, `t` tree, `/` search, `k` confirm-kill (`y` single, `t` tree, `Esc` cancel), `r` refresh now, `q` quit. `--interval`, `--sort`, `--filter`, `--keep` set the initial state.
 > - Critical guard: PID 0/4, 15 critical names, and winpulse itself refused without `--force`; tree kills guard all nodes before killing anything.
 >
-> **Caveats:** Windows-first (the data layer and tests also run on Linux/macOS via sysinfo, but Unix process semantics aren't the target); 100% process CPU = one logical core, so values can exceed 100%; no disk/GPU/network/handles; tracking is top 10 CPU + top 5 memory by default unless you pass `--pid`; the 720-sample ring is ~12 minutes at 1 s, not long-term logging. Install today: `cargo install --git https://github.com/starforge-dev/winpulse` (Rust 1.74+); Scoop/WinGet manifests are planned.
+> **Caveats:** Windows-first (the data layer and tests also run on Linux/macOS via sysinfo, but Unix process semantics aren't the target); 100% process CPU = one logical core, so values can exceed 100%; no disk/GPU/network/handles; tracking is top 10 CPU + top 5 memory by default unless you pass `--pid`; the 720-sample ring is ~12 minutes at 1 s, not long-term logging. Install today: `cargo install --git https://github.com/k1yr5/winpulse` (Rust 1.74+); Scoop/WinGet manifests are planned.
 >
-> Repo, README, comparison with Task Manager/Argus/Process Explorer, and ten agent recipes: https://github.com/starforge-dev/winpulse — I'm the author, happy to answer questions or hear which flags you'd add.
+> Repo, README, comparison with Task Manager/Argus/Process Explorer, and ten agent recipes: https://github.com/k1yr5/winpulse — I'm the author, happy to answer questions or hear which flags you'd add.
 
 *Subreddit note: r/commandline prefers text posts with the link in the body and real usage; keep the commands copy-pasteable and avoid marketing adjectives. If the subreddit's rules require a `[P]`/self-promo flair, add it.*
 
@@ -218,5 +218,5 @@ Attach the 15–25 s TUI GIF to post 1. Keep each post under 280 characters.
 - [ ] README badges point at the real workflow; package-manager hints updated only when manifests are merged.
 - [ ] Reply to every substantive HN/Reddit/X comment in the first 48 hours; merge a first external PR in week one.
 - [ ] Open good-first issues from the roadmap (themes/config, replay view, Scoop manifest, instance identity, CSV export).
-- [ ] Share the launch with the sibling lanes: mention [binlens-mcp](https://github.com/starforge-dev/binlens-mcp) (binary inspection over MCP) and [millmesh](https://github.com/starforge-dev/millmesh) (agent-native parametric 3D engine) where relevant, without hijacking threads.
+- [ ] Share the launch with the sibling lanes: mention [binlens-mcp](https://github.com/k1yr5/binlens-mcp) (binary inspection over MCP) and [millmesh](https://github.com/k1yr5/millmesh) (agent-native parametric 3D engine) where relevant, without hijacking threads.
 - [ ] Log questions/critiques that repeat; turn the top three into docs or issues.
