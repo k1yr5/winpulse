@@ -15,7 +15,7 @@ winpulse targets Windows 11. Only the source in this repository and binaries pub
 
 **Do not open a public issue for a security problem.**
 
-1. Go to the repository's **Security** tab and choose **Report a vulnerability** (GitHub private vulnerability reporting), or open <https://github.com/starforge-dev/winpulse/security/advisories/new> directly. The report is visible only to you and the maintainers.
+1. Go to the repository's **Security** tab and choose **Report a vulnerability** (GitHub private vulnerability reporting), or open <https://github.com/k1yr5/winpulse/security/advisories/new> directly. The report is visible only to you and the maintainers.
 2. Include: the winpulse version (`winpulse --version`) and how you built or obtained it; your Windows version and build; whether winpulse ran elevated; the exact steps or proof of concept; the impact you believe it has; and any suggested fix.
 3. Redact real secrets and command lines from machines you do not own. A minimal reproduction with invented data is worth more than a full dump.
 

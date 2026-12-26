@@ -2,7 +2,7 @@
 
 **Windows Task Manager with a rewind buffer.** See what spiked 40 seconds ago, which child process did it, and end the whole tree from one keystroke — in a native Rust TUI or from `--json` for your agents.
 
-[![CI](https://github.com/starforge-dev/winpulse/actions/workflows/ci.yml/badge.svg)](https://github.com/starforge-dev/winpulse/actions/workflows/ci.yml)
+[![CI](https://github.com/k1yr5/winpulse/actions/workflows/ci.yml/badge.svg)](https://github.com/k1yr5/winpulse/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Rust 1.74+](https://img.shields.io/badge/rust-1.74%2B-orange.svg)](https://www.rust-lang.org)
 [![Windows 11](https://img.shields.io/badge/platform-Windows%2011-0078D6.svg)](#platform-notes)
@@ -94,11 +94,11 @@ cargo test --lib tui::tests::text_snapshot_renders_all_panes
 **From source (works today):**
 
 ```powershell
-git clone https://github.com/starforge-dev/winpulse.git
+git clone https://github.com/k1yr5/winpulse.git
 cd winpulse
 cargo install --path .
 # or, without cloning:
-cargo install --git https://github.com/starforge-dev/winpulse
+cargo install --git https://github.com/k1yr5/winpulse
 ```
 
 Or build an optimized binary and copy it anywhere on `PATH`:
@@ -463,8 +463,8 @@ TUI (sortable table, tree toggle, `/` search, confirm-kill, detail pane, 60-samp
 
 Two sibling projects from the same December 2026 Starforge Rust/agent-tooling crew:
 
-- **[binlens-mcp](https://github.com/starforge-dev/binlens-mcp)** — reverse-engineer any binary from your agent over MCP, with pure-stdlib parsers. Pair it with winpulse when a process in the tree is an executable you don't recognize: winpulse tells you *what is running and when it spiked*; binlens-mcp helps your agent inspect the binary itself.
-- **[millmesh](https://github.com/starforge-dev/millmesh)** — a ~1 MB agent-native parametric 3D engine in Rust (DSL + CSG + STL/OBJ + MCP). Another small, single-binary Rust tool built for agents: winpulse watches the machine, millmesh builds geometry on it.
+- **[binlens-mcp](https://github.com/k1yr5/binlens-mcp)** — reverse-engineer any binary from your agent over MCP, with pure-stdlib parsers. Pair it with winpulse when a process in the tree is an executable you don't recognize: winpulse tells you *what is running and when it spiked*; binlens-mcp helps your agent inspect the binary itself.
+- **[millmesh](https://github.com/k1yr5/millmesh)** — a ~1 MB agent-native parametric 3D engine in Rust (DSL + CSG + STL/OBJ + MCP). Another small, single-binary Rust tool built for agents: winpulse watches the machine, millmesh builds geometry on it.
 
 If you are building an agent that operates a Windows desktop, these three repos are designed to compose over plain files, CLI, and JSON.
 
